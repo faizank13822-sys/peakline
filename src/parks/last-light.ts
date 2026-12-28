@@ -23,11 +23,11 @@ export const lastLight: ParkDef = {
     { t: 'rail', id: 'box2', name: 'Long Box', at: 'r2+58', u: 9.5, len: 16, look: 'box', h: 0.55 },
   ],
   light: {
-    elevation: 6, azimuth: 58, sun: '#ffb070', sunPower: 5.2,
-    zenith: '#1d4a6b', mid: '#5f93a6', horizon: '#ffc58a', glow: '#ff9a3c',
-    skyFill: '#6fa9bd', groundFill: '#8a7f86', fill: 0.55, fog: '#c9a48f', fogDensity: 0.0011, fogHeight: 70,
-    exposure: 1, stars: 0.05, clouds: 0.45, cloudTint: '#ffb27a',
-    gradeShadow: '#0e4a5c', gradeHigh: '#ffb468', contrast: 1.07, saturation: 1.05,
+    elevation: 6, azimuth: -50, sun: '#ffc792', sunPower: 8.2,
+    zenith: '#123e63', mid: '#4f8aa6', horizon: '#ffd0a0', glow: '#ffa757',
+    skyFill: '#5f9fc0', groundFill: '#7f8ea0', fill: 0.92, fog: '#a9a6b0', fogDensity: 0.00021, fogHeight: 120,
+    exposure: 1.12, stars: 0.06, clouds: 0.5, cloudTint: '#ffb98c',
+    gradeShadow: '#0f4c60', gradeHigh: '#ffc68c', contrast: 1.1, saturation: 1.02,
   },
   scenery: {
     trees: (u, d) => {
@@ -36,7 +36,7 @@ export const lastLight: ParkDef = {
       return u > 0 ? (a > 24 ? 0.16 + 0.3 * Math.min(1, (a - 24) / 60) : 0.05) * (0.5 + 0.5 * Math.sin(d * 0.021 + 1) ** 2) : a < 48 ? 0.09 : 0.03;
     },
     treeSpacing: 7, treeHeight: [5, 15], rocks: (u) => (Math.abs(u) > 30 ? 0.012 : 0),
-    dark: false, ridge: { height: 1, near: 900, seed: 3, snow: 0.85 }, cloudSea: -110, crystals: 1, snowfall: 0, lift: 44,
+    dark: false, ridge: { height: 1.25, near: 900, seed: 3, snow: 0.85 }, cloudSea: -110, crystals: 1, snowfall: 0, lift: 44,
     snowGuns: ['k1+30', 'k2+80'],
   },
   medals: [15000, 40000, 90000],
