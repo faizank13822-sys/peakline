@@ -22,6 +22,8 @@ export class Stage {
   scale = 1;
   /** Debug switches for the six layers. */
   layers = [true, true, true, true, true, true];
+  /** What Auto quality has given up so far. */
+  limits = { shafts: true, reflection: 1, bloom: 1, shadow: 1, ratio: 1 };
   private world: THREE.Group | null = null;
   private forest: Forest | null = null;
   private rocks: THREE.Group | null = null;
@@ -54,6 +56,12 @@ export class Stage {
     this.post.settings.samples = k.msaa; this.post.settings.bloomScale = k.bloom; this.post.settings.shafts = k.shafts;
   }
 
+  applyLimits(): void {
+    const k = QUALITY[this.quality], l = this.limits, s = this.follow.shadow, size = Math.round(k.shadow * l.shadow);
+    this.post.settings.shafts = k.shafts && l.shafts; this.post.settings.bloomScale = k.bloom * l.bloom; this.post.dirty = true;
+    if (s.mapSize.x !== size) { s.mapSize.set(size, size); s.map?.dispose(); s.map = null; }
+  }
+
   setPark(park: Park): void {
     this.clear();
     this.park = park;
@@ -66,10 +74,11 @@ export class Stage {
     this.sun.color.set(l.sun); this.sun.intensity = l.sunPower;
     this.fill.color.set(l.skyFill); this.fill.groundColor.set(l.groundFill); this.fill.intensity = l.fill * 1.1;
     const w = this.world = new THREE.Group();
-    w.add(buildTerrain(park).group);
+    const land = buildTerrain(park); w.add(land.group);
     this.rocks = buildRocks(park); w.add(this.rocks);
     this.forest = new Forest(park, this.renderer, k.trees, k.treeNear); w.add(this.forest.group, this.forest.casters);
     this.props = new Props(park, k); w.add(this.props.group);
+    this.props.hideInMirror = [land.run, this.actors];
     this.scene.add(w);
     this.bakeShadow(park, k.staticShadow);
     const s = this.follow.shadow;
@@ -144,14 +153,14 @@ export class Stage {
     this.follow.target.updateMatrixWorld();
 
     r.info.reset();
-    if (this.props && L[2]) this.props.reflect(r, this.scene, this.camera, QUALITY[this.quality].reflection);
+    if (L[2]) this.props?.reflect(r, this.scene, this.camera, QUALITY[this.quality].reflection * this.limits.reflection); else this.props?.mirrorsOff();
     r.setRenderTarget(this.post.main);
     r.clear();
     r.render(this.scene, this.camera);
     this.post.finish(r, this.camera);
     this.post.settings.shafts = shafts;
   }
-  ratio(): number { return Math.min(window.devicePixelRatio || 1, QUALITY[this.quality].pixelRatio, 2) * this.scale; }
+  ratio(): number { return Math.min(window.devicePixelRatio || 1, QUALITY[this.quality].pixelRatio, 2) * this.scale * this.limits.ratio; }
 
   /** Free GPU memory before the next park loads. */
   clear(): void {

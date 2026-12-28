@@ -106,7 +106,7 @@ export class Forest {
     });
     const map = boughMap(), nearMat = treeMaterial(map, 'near', 0.36), midMat = treeMaterial(map, 'mid', 0.3);
     this.atlas = this.bakeCards(renderer, map);
-    const farMat = treeMaterial(this.atlas.texture, 'far', 0.42, true);
+    const farMat = treeMaterial(this.atlas.texture, 'far', 0.3, true);
     const make = (g: THREE.BufferGeometry, mat: THREE.Material, cap: number) => {
       const im = new THREE.InstancedMesh(g, mat, Math.max(1, cap));
       im.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
@@ -135,7 +135,7 @@ export class Forest {
     const rt = new THREE.WebGLRenderTarget(256 * 5, 512, { type: THREE.HalfFloatType, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter, samples: 4 });
     const scene = new THREE.Scene(), cam = new THREE.OrthographicCamera(-1.6, 1.6, 1.02, -0.02, -10, 10);
     const mat = new THREE.MeshBasicMaterial({ map, vertexColors: true, alphaTest: 0.36, side: THREE.DoubleSide, fog: false, toneMapped: false });
-    SHAPES.forEach((s, k) => { const t = new THREE.Mesh(treeGeometry(s, 1), mat); t.position.x = -1.28 + k * 0.64; t.scale.set(1, 1, 1); scene.add(t); });
+    SHAPES.forEach((s, k) => { const t = new THREE.Mesh(treeGeometry(s, 1), mat); t.position.x = -1.28 + k * 0.64; t.scale.set(0.3 / (s.r * 1.28), 1, 0.3 / (s.r * 1.28)); scene.add(t); });
     const old = renderer.getRenderTarget(), color = new THREE.Color(), alpha = renderer.getClearAlpha();
     renderer.getClearColor(color);
     renderer.setRenderTarget(rt); renderer.setClearColor('#26423f', 0); renderer.clear(); renderer.render(scene, cam);
@@ -172,7 +172,7 @@ export class Forest {
 }
 
 function cardGeometry(k: number): THREE.BufferGeometry {
-  const pos: number[] = [], nor: number[] = [], uv: number[] = [], col: number[] = [], idx: number[] = [], w = 0.32;
+  const pos: number[] = [], nor: number[] = [], uv: number[] = [], col: number[] = [], idx: number[] = [], w = 0.32 * (SHAPES[k].r * 1.28) / 0.3;
   for (let q = 0; q < 3; q++) {
     const a = q * Math.PI / 3 + 0.2, cx = Math.cos(a), cz = Math.sin(a), b = pos.length / 3;
     for (const y of [0, 0.5, 1]) for (const s of [-1, 1]) {

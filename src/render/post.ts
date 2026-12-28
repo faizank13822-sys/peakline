@@ -24,6 +24,8 @@ export class Post {
   settings: PostSettings = { bloom: true, shafts: true, grade: true, samples: 4, bloomScale: 0.5 };
   private w = 0; private h = 0;
   shaftPower = 1;
+  /** Set when a setting that needs new buffers has changed. */
+  dirty = false;
   flash = 0; fade = 0;
 
   private bright = pass(/* glsl */ `varying vec2 vUv; uniform sampler2D tSrc; uniform vec2 uPx; uniform float uThr;
@@ -70,9 +72,9 @@ export class Post {
         c = mix(vec3(l), c, 1.22 * uSat);
         // Teal into the shadows, amber into the highlights, and a gentle S through the middle.
         c = mix(c, c * (0.62 + uShadow * 1.35), (1.0 - smoothstep(0.02, 0.52, l)) * 0.62);
-        c = mix(c, c * (0.74 + uHigh * 0.42), smoothstep(0.42, 0.95, l) * 0.55);
+        c = mix(c, c * (0.74 + uHigh * 0.42), smoothstep(0.42, 0.95, l) * 0.3);
         c = clamp(c, 0.0, 1.0);
-        c = mix(c, c * c * (3.0 - 2.0 * c), (uContrast - 1.0) * 4.0 + 0.28);
+        c = mix(c, c * c * (3.0 - 2.0 * c), (uContrast - 1.0) * 4.0 + 0.36);
       }
       c = agxOut(c);
       vec2 q = vUv - 0.5; c *= mix(1.0, 1.0 - smoothstep(0.32, 0.95, length(q * vec2(1.05, 1.15))) * 0.5, uVig);
@@ -95,7 +97,8 @@ export class Post {
   }
 
   resize(w: number, h: number): void {
-    if (w === this.w && h === this.h && this.main && this.main.samples === this.settings.samples) return;
+    if (w === this.w && h === this.h && !this.dirty && this.main && this.main.samples === this.settings.samples) return;
+    this.dirty = false;
     this.w = w; this.h = h;
     this.free();
     const o = { type: THREE.HalfFloatType, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, depthBuffer: false } as const;

@@ -1,22 +1,25 @@
-import * as THREE from 'three';
-import { buildPark } from './parks/builder';
-import { PARKS } from './parks/index';
-import { Stage } from './render/stage';
+import '@fontsource/barlow/400.css';
+import '@fontsource/barlow/500.css';
+import '@fontsource/barlow/600.css';
+import '@fontsource/barlow-condensed/500.css';
+import '@fontsource/barlow-condensed/600.css';
+import '@fontsource/barlow-condensed/700.css';
 import './ui/style.css';
+import { TITLE } from './config';
+import { Game } from './game';
+import { h } from './ui/dom';
 
-const canvas = document.querySelector<HTMLCanvasElement>('#view')!;
-const q = new URLSearchParams(location.search);
-const stage = new Stage(canvas);
-stage.setQuality((q.get('q') as 'low') ?? 'medium');
-const park = buildPark(PARKS.find((p) => p.id === (q.get('park') ?? 'last-light'))!);
-stage.setPark(park);
-const c = park.course, focus = new THREE.Vector3();
-(window as unknown as Record<string, unknown>).view = (d: number, u: number, h: number, look: number, side = 0, down = 0) => {
-  const x = c.centre(d) + u; stage.camera.position.set(x, c.height(x, -d) + h, -d);
-  const lx = c.centre(d + look) + side; stage.camera.lookAt(lx, c.height(lx, -(d + look)) + h * 0.6 + down, -(d + look));
-  focus.set(c.centre(d + 6), c.height(c.centre(d + 6), -(d + 6)), -(d + 6));
-  stage.render(0.016, focus);
-};
-(window as unknown as Record<string, unknown>).stage = stage;
-(window as unknown as { view: (...a: number[]) => void }).view(30, 2, 3, 40);
-document.body.dataset.ready = '1';
+document.title = TITLE;
+const ui = document.querySelector<HTMLElement>('#ui')!, canvas = document.querySelector<HTMLCanvasElement>('#view')!;
+
+async function boot(): Promise<void> {
+  // Signs on the mountain are painted with these fonts, so have them ready first.
+  await Promise.all(['600 20px "Barlow Condensed"', '500 20px "Barlow Condensed"'].map((f) => document.fonts.load(f).catch(() => [])));
+  const game = new Game(ui, canvas);
+  game.start();
+  if (import.meta.env.DEV || import.meta.env.MODE === 'test') (await import('./testing')).attach(game);
+}
+boot().catch((e: unknown) => {
+  console.error(e);
+  ui.replaceChildren(h('div', { class: 'fail', role: 'alert' }, h('h1', {}, TITLE), h('p', {}, 'The game could not start. It needs a browser with WebGL 2 and hardware graphics switched on.'), h('p', { class: 'fine' }, String((e as Error)?.message ?? e))));
+});

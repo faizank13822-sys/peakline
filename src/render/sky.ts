@@ -40,7 +40,7 @@ void main(){
     col += star * uStars * (0.6 + size * 2.4) * smoothstep(0.02, 0.35, d.y) * vec3(0.85, 0.92, 1.0);
   }
   // Sun or moon.
-  float disk = smoothstep(uMoon > 0.5 ? 0.99978 : 0.99935, uMoon > 0.5 ? 0.99986 : 0.9997, dot(d, uSunDir));
+  float disk = smoothstep(uMoon > 0.5 ? 0.99978 : 0.99972, uMoon > 0.5 ? 0.99986 : 0.99986, dot(d, uSunDir));
   col += uSunColor * uDisk * (disk * (uMoon > 0.5 ? 3.0 : 9.0) + 0.06 * pow(s, 240.0) + 0.012 * pow(s, 30.0) * (1.0 - uMoon));
   gl_FragColor = vec4(col, 1.0);
 }`;

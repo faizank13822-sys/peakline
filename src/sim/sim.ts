@@ -17,8 +17,9 @@ export interface World { course: Course; opt: SimOptions }
 const contact = { dist: 0, n: v3(0, 1, 0), snow: 0 as 0 | 1 | 2, form: -1, pipe: -1 };
 export const NO_INPUT: InputFrame = { steer: 0, btn: 0 };
 
-export function createState(w: World): SimState {
-  const c = w.course, d = c.startD, x = c.centre(d);
+/** A fresh run in the start gate, or at another point down the park for lessons. */
+export function createState(w: World, from?: number): SimState {
+  const c = w.course, d = from ?? c.startD, x = c.centre(d);
   const s: SimState = {
     tick: 0, rand: w.opt.seed | 0, mode: 'gate', modeT: 0,
     p: v3(x, c.height(x, -d), -d), v: v3(), f: v3(0, 0, -1), n: v3(0, 1, 0),

@@ -344,13 +344,13 @@ function mountains(park: Park): THREE.Mesh {
       vec4 rn2 = texture2D(uRockN, vPkWorld.zx * 0.021 + vPkWorld.y * 0.017);
       float steep = 1.0 - normalize(vGeoN).y;
       float gully = pkFbm(vec2(dot(vPkWorld.xz, vec2(0.021, 0.017)), vPkWorld.y * 0.012));
-      pkRock = smoothstep(${(0.2 + s.snow * 0.12).toFixed(3)}, ${(0.36 + s.snow * 0.16).toFixed(3)}, steep + (gully - 0.5) * 0.34 + (rn2.a - 0.5) * 0.22);
+      pkRock = smoothstep(${(0.03 + s.snow * 0.1).toFixed(3)}, ${(0.14 + s.snow * 0.12).toFixed(3)}, steep + (gully - 0.5) * 0.4 + (rn2.a - 0.5) * 0.24);
       vec3 rockC = mix(vec3(0.10, 0.105, 0.12), vec3(0.21, 0.20, 0.205), rn2.a);
       float wood = ${park.def.scenery.dark ? '1.0' : '0.65'} * smoothstep(0.42, 0.62, pkFbm(vPkWorld.xz * 0.006)) * (1.0 - smoothstep(-70.0, 60.0, vPkWorld.y - ${(drop * 0.45).toFixed(1)})) * (1.0 - smoothstep(0.35, 0.6, steep));
       wood *= smoothstep(0.35, 0.62, pkNoise(vPkWorld.xz * 0.16));
       diffuseColor.rgb = mix(mix(vec3(0.86, 0.89, 0.94), rockC, pkRock), vec3(0.045, 0.075, 0.08), wood * 0.85);`);
     q.fragmentShader = inject(q.fragmentShader, 'normal_fragment_maps', /* glsl */ `
-      { vec2 dn = (pkRn.xy - 0.502) * 1.5 + (rn2.xy - 0.502) * (0.35 + pkRock * 1.3);
+      { vec2 dn = (pkRn.xy - 0.502) * 2.6 + (rn2.xy - 0.502) * (0.6 + pkRock * 1.8);
         normal = normalize(normal + (viewMatrix * vec4(dn.x, 0.0, dn.y, 0.0)).xyz * 0.8); }`);
     q.fragmentShader = q.fragmentShader.replace('#include <lights_fragment_begin>', '#define PK_FAR_LIT\n#include <lights_fragment_begin>')
       .replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\nreflectedLight.directDiffuse *= vLit; reflectedLight.directSpecular *= vLit;');
@@ -400,10 +400,11 @@ function cloudSea(park: Park): THREE.Mesh {
   return mesh;
 }
 
-export interface TerrainParts { group: THREE.Group; snow: THREE.MeshStandardMaterial }
+export interface TerrainParts { group: THREE.Group; run: THREE.Group }
 export function buildTerrain(park: Park): TerrainParts {
-  const group = new THREE.Group(), c = park.course, snow = snowMaterial();
-  runMeshes(park, snow, group);
+  const group = new THREE.Group(), run = new THREE.Group(), c = park.course;
+  group.add(run);
+  runMeshes(park, snowMaterial(), run);
   const twoSided = snowMaterial(); twoSided.side = THREE.DoubleSide;
   const rock = new THREE.MeshStandardMaterial({ map: rockColor(), normalMap: rockNormal(), normalScale: new THREE.Vector2(1.6, 1.6), roughness: 0.93 });
   for (const f of c.forms) {
@@ -422,5 +423,5 @@ export function buildTerrain(park: Park): TerrainParts {
   if (dye) group.add(dye);
   group.add(mountains(park));
   if (park.def.scenery.cloudSea !== undefined) group.add(cloudSea(park));
-  return { group, snow };
+  return { group, run };
 }

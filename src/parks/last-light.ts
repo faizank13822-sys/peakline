@@ -23,10 +23,10 @@ export const lastLight: ParkDef = {
     { t: 'rail', id: 'box2', name: 'Long Box', at: 'r2+58', u: 9.5, len: 16, look: 'box', h: 0.55 },
   ],
   light: {
-    elevation: 6, azimuth: -50, sun: '#ffc792', sunPower: 8.2,
+    elevation: 6, azimuth: -50, sun: '#ffcf9f', sunPower: 9.2,
     zenith: '#123e63', mid: '#4f8aa6', horizon: '#ffd0a0', glow: '#ffa757',
-    skyFill: '#5f9fc0', groundFill: '#7f8ea0', fill: 0.92, fog: '#a9a6b0', fogDensity: 0.00021, fogHeight: 120,
-    exposure: 1.12, stars: 0.06, clouds: 0.5, cloudTint: '#ffb98c',
+    skyFill: '#5f9fc0', groundFill: '#7f8ea0', fill: 0.92, fog: '#a3a9ba', fogDensity: 0.00015, fogHeight: 120,
+    exposure: 1.3, stars: 0.06, clouds: 0.5, cloudTint: '#ffb98c',
     gradeShadow: '#0f4c60', gradeHigh: '#ffc68c', contrast: 1.1, saturation: 1.02,
   },
   scenery: {
