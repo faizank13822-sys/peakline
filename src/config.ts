@@ -2,7 +2,7 @@
 
 export const TITLE = 'PEAKLINE';
 /** Bump when physics or judging change, so old replays are flagged instead of drifting. */
-export const SIM_VERSION = 1;
+export const SIM_VERSION = 2;
 
 export const TICK_RATE = 120;
 export const DT = 1 / TICK_RATE;

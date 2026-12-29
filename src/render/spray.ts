@@ -18,7 +18,7 @@ export class Spray {
           float t = 1.0 - aL.x; vG = aL.y; vec4 mv = viewMatrix * vec4(aP.xyz, 1.0); float r = float(gl_InstanceID) * 2.4 + t * 2.0; mat2 m = mat2(cos(r), -sin(r), sin(r), cos(r));
           mv.xy += m * position.xy * aP.w; gl_Position = projectionMatrix * mv; vUv = uv;
           float back = pow(max(dot(normalize(aP.xyz - cameraPosition), uSunDir), 0.0), 3.0);
-          vC = uMid * 0.62 + vec3(0.16) + uSunColor * (0.11 + 0.34 * back); vA = smoothstep(0.0, 0.06, t) * pow(aL.x, 1.3) * smoothstep(0.35, 1.4, -mv.z); }`,
+          vC = uMid * 0.62 + vec3(0.16) + uSunColor * (0.11 + 0.34 * back); vA = smoothstep(0.0, 0.06, t) * pow(aL.x, 1.3) * smoothstep(0.7, 3.6, -mv.z); }`,
       fragmentShader: 'uniform sampler2D uMap; varying vec2 vUv; varying vec3 vC; varying float vA, vG; void main(){ float a = mix(texture2D(uMap, vUv).a * 0.55, smoothstep(0.5, 0.2, length(vUv - 0.5)), vG) * vA; if (a < 0.004) discard; gl_FragColor = vec4(vC, a); }' });
     this.mesh = new THREE.Mesh(g, m); this.mesh.frustumCulled = false; this.mesh.renderOrder = 8;
   }

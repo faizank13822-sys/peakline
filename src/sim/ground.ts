@@ -22,7 +22,8 @@ export function gripCurve(slip: number): number {
 export function stepGround(w: World, s: SimState, inp: InputFrame): void {
   const c = w.course, snow = TYPES[s.snow];
   s.modeT += DT;
-  const steer = inp.steer / 127, tuck = (inp.btn & BTN.tuck) !== 0;
+  // The skis run straight out of the hut, so nobody clips its posts.
+  const steer = inp.steer / 127 * Math.min(1, 0.1 + Math.max(0, -s.p.z - 2) / 8), tuck = (inp.btn & BTN.tuck) !== 0;
   let speed = len(s.v);
   const wall = s.inPipe ? wallAngle(w, s) : 0;
   const wind = s.onLip || wall > 0.6;

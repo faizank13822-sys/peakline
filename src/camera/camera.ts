@@ -29,6 +29,8 @@ export class RideCamera {
     else if (hs > 1.2) want.set(v.x / hs, 0, v.z / hs);
     else if (s.mode === 'hike') want.set(s.f.x, 0, s.f.z);
     want.normalize();
+    // Stay square to the start hut until the rider is well clear of its posts.
+    const hut = (1 - smooth(5, 13, d)) * (1 - smooth(1.6, 3.6, Math.abs(who.centre.x - course.centre(d)))); if (hut > 0) want.lerp(this.c.set(course.bend(d), 0, -1), hut * 0.85).normalize();
     const turn = fresh ? 1 : 1 - Math.exp(-dt * (s.mode === 'hike' ? 2.4 : 2.2 + Math.min(4.5, hs * 0.32)));
     if (this.dir.dot(want) < -0.95) this.dir.x += 0.05;
     this.dir.lerp(want, turn).setY(0).normalize();
@@ -44,6 +46,7 @@ export class RideCamera {
     // Sit behind along the slope, so the ground ahead stays in view on steep faces.
     const p = this.b.copy(c).addScaledVector(this.dir, -this.back); p.y += high - Math.min(0.12, slope * 0.72) * this.back * (s.mode === 'air' ? 0.45 : 1);
     if (inPipe) p.x += (pipe.x - p.x) * 0.4;
+    if (hut > 0) { const mid = course.centre(d); p.x += (clamp(p.x, mid - 1, mid + 1) - p.x) * hut; }
     if (this.mode === 'trick') {
       if (s.mode !== 'air' || s.air.t < 0.05) this.side = course.centre(d) - c.x > 0.5 ? -1 : 1;
       if (trick) { const k = smooth(0.05, 0.5, s.air.t); this.c.set(-this.dir.z, 0, this.dir.x); const q = this.a.copy(c).addScaledVector(this.dir, 1.4).addScaledVector(this.c, this.side * 5.4); q.y += 0.35; p.lerp(q, k); }

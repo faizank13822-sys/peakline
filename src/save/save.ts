@@ -2,6 +2,7 @@
 import type { CamMode } from '../camera/camera';
 import type { Quality } from '../config';
 import { DEFAULT_KEYS, type Keys } from '../input/input';
+import { BOARD_GRAB_NAMES, SKI_GRAB_NAMES } from '../rider/poses';
 import { DEFAULT_OUTFIT, type Outfit } from '../rider/wardrobe';
 import type { Discipline, Help } from '../sim/types';
 
@@ -55,6 +56,12 @@ export function parse(text: string): SaveData {
   if (typeof j !== 'object' || j === null || typeof j.v !== 'number') throw new Error('This is not a PEAKLINE save file.');
   if (j.v > SAVE_VERSION) throw new Error('This save comes from a newer version of the game.');
   const d = merge(defaults(), j); d.v = SAVE_VERSION;
+  const base = defaults(), t = d.settings, b = base.settings, pick = <T,>(v: T, ok: readonly T[], or: T): T => (ok.includes(v) ? v : or), span = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v));
+  t.quality = pick(t.quality, ['auto', 'low', 'medium', 'high'], b.quality); t.help = pick(t.help, ['off', 'normal', 'high'], b.help); t.camera = pick(t.camera, ['chase', 'close', 'first', 'trick'], b.camera); t.speedUnit = pick(t.speedUnit, ['kmh', 'mph'], b.speedUnit);
+  for (const k of ['master', 'effects', 'ambience', 'music'] as const) t[k] = span(t[k], 0, 1);
+  t.scale = span(t.scale, 0.5, 1); t.shake = span(t.shake, 0, 1.5); t.motion = span(t.motion, 0, 1.5); t.fov = span(t.fov, 0.8, 1.3); t.hudScale = span(t.hudScale, 0.7, 1.5);
+  d.discipline = pick(d.discipline, ['ski', 'board'], 'ski');
+  d.grabs.ski = base.grabs.ski.map((g, i) => pick(d.grabs.ski[i], SKI_GRAB_NAMES, g)) as [string, string, string]; d.grabs.board = base.grabs.board.map((g, i) => pick(d.grabs.board[i], BOARD_GRAB_NAMES, g)) as [string, string, string];
   while (d.outfits.length < 3) d.outfits.push(null);
   return d;
 }

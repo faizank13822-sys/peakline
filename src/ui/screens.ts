@@ -107,13 +107,13 @@ export class Screens {
       runs.length ? h('h3', {}, 'Last five runs') : null, runs.length ? h('ul', { class: 'lessons' }, ...runs.map(line)) : null, best.length ? h('h3', {}, 'Best runs') : null, best.length ? h('ul', { class: 'lessons' }, ...best.map(line)) : null, h('div', { class: 'actions' }, this.go('Back', () => this.home(), 'btn')))), () => this.home());
   }
   /** Player controls over a running replay. */
-  replayBar(info: { ticks: number; warn: string }, on: { play: () => boolean; seek: (f: number) => void; speed: (n: number) => void; view: (v: string) => void; clip: () => boolean; close: () => void }): { set: (t: number) => void } {
+  replayBar(info: { ticks: number; warn: string }, on: { play: () => boolean; seek: (f: number) => void; speed: (n: number) => void; view: (v: string) => void; clip: () => boolean; close: () => void }): { set: (t: number) => void; idle: (hide: boolean) => void } {
     const time = h('span', { class: 'num time' }, '0:00'), bar = h('input', { type: 'range', min: 0, max: 1000, step: 5, value: 0, 'aria-label': 'Position in the run', 'data-jump': 4 }) as HTMLInputElement;
     bar.addEventListener('input', () => on.seek(Number(bar.value) / 1000));
     const play = this.btn('Pause', () => { play.textContent = on.play() ? 'Pause' : 'Play'; }, 'btn', { 'data-first': true }), clip = this.btn('Record clip', () => { clip.textContent = on.clip() ? 'Stop and save' : 'Record clip'; });
     const root = h('div', {}, h('div', { class: 'player' }, info.warn ? h('p', { class: 'warn' }, info.warn) : null, h('div', { class: 'track' }, bar, time), h('div', { class: 'tools' }, play, this.choice('Speed', [['0.25', 'Quarter'], ['0.5', 'Half'], ['1', 'Normal'], ['2', 'Double']], '1', (v) => on.speed(Number(v))), this.choice('View', [['auto', 'Auto edit'], ['chase', 'Chase'], ['close', 'Close'], ['trick', 'Trick cam'], ['first', 'First person'], ['free', 'Free camera']], 'auto', on.view), clip, this.btn('Close', on.close)), h('p', { class: 'fine freehelp' }, 'Free camera: drag to look, W A S D to move, Q and E for down and up.')));
     this.show('replay', root, on.close);
-    return { set: (t) => { if (document.activeElement !== bar || !bar.matches(':active')) bar.value = String(Math.round(t / info.ticks * 1000)); time.textContent = `${clock(seconds(t))} / ${clock(seconds(info.ticks))}`; root.dataset.view = root.dataset.view ?? 'auto'; } };
+    return { set: (t) => { if (document.activeElement !== bar || !bar.matches(':active')) bar.value = String(Math.round(t / info.ticks * 1000)); time.textContent = `${clock(seconds(t))} / ${clock(seconds(info.ticks))}`; root.dataset.view = root.dataset.view ?? 'auto'; }, idle: (hide) => root.classList.toggle('idle', hide) };
   }
 
   // ---- locker ----

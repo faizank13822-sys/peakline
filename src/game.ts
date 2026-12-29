@@ -44,7 +44,7 @@ export class Game {
   private acc = 0; private last = 0; private slow = 1; private phaseT = 0; private contest: number[] = []; private lessonI = 0; private memo: LessonMemo = { a: 0, b: 0, c: 0 }; private lessonT = 0; private lessonDone = 0;
   private featured: Featured | undefined; private saved = false; private lastReplay: ReplayData | null = null; private live = { name: '', line: '' };
   private overlay = h('div', { class: 'veil' }); private loader = h('div', { class: 'loader' }); private cabin = h('div', { class: 'cabin' }); private debugEl: HTMLElement | null = null;
-  private player: Player | null = null; private bar: { set: (t: number) => void } | null = null; private rp = { on: true, speed: 1, view: 'auto', acc: 0, shot: 'chase' as string, shotT: 0, n: 0, spot: new V() }; private media: MediaRecorder | null = null;
+  private player: Player | null = null; private bar: { set: (t: number) => void; idle: (hide: boolean) => void } | null = null; private wake = 0; private rp = { on: true, speed: 1, view: 'auto', acc: 0, shot: 'chase' as string, shotT: 0, n: 0, spot: new V() }; private media: MediaRecorder | null = null;
   private free = { pos: new V(), yaw: 0, pitch: -0.2, keys: new Set<string>() }; private frames: number[] = []; private autoLevel = 0; private autoWait = 0; private lockerPose = { grab: '', t: 0 }; private fadeTo = 0;
   private a = new V(); private b = new V(); private n = new V(); private sprayAcc = 0; stepMode = false; ready = false;
 
@@ -56,6 +56,8 @@ export class Game {
     this.input.keys = this.store.data.settings.keys; this.input.onAny = () => this.audio.start(); this.input.onBlur = () => { if (this.phase === 'ride' && !this.paused && !this.stepMode) this.pause(); };
     this.input.onDevice = () => { this.touch.show(this.input.device === 'touch' && this.phase === 'ride'); this.hint(); };
     this.input.on((p) => this.press(p));
+    // Replay controls slide away while you watch, and come back at the first touch.
+    for (const e of ['pointermove', 'pointerdown', 'keydown'] as const) window.addEventListener(e, () => { this.wake = 0; }, { passive: true });
     this.audio.onTrack = (t) => { this.toast(`${t.title}${t.artist ? `, ${t.artist}` : ''}`); };
     this.redress(); this.applySettings(); this.freeCamInput(canvas);
     if (new URLSearchParams(location.search).get('debug') === '1') this.debug();
@@ -127,7 +129,7 @@ export class Game {
   showGrab(g: string): void { this.lockerPose = { grab: g, t: 0 }; }
 
   private press(p: string): void {
-    const s = this.screens;
+    const s = this.screens; this.wake = 0;
     if (this.phase === 'gondola' && (p === 'skip' || p === 'pause' || p === 'ok')) { this.setPhase('ride'); this.camera.cut(); this.hint(); return; }
     if (this.phase === 'ride' && !this.paused) {
       if (p === 'pause') this.pause(); else if (p === 'restart') this.begin();
@@ -295,7 +297,7 @@ export class Game {
     if (p.drift && !this.screens.el.querySelector('.drifted')) this.screens.el.querySelector('.player')?.prepend(h('p', { class: 'warn drifted' }, 'This replay has drifted from the original run, so what you see from here may be wrong.'));
     if (r.view === 'free') { const f = this.free, k = f.keys, sp = dt * (k.has('ShiftLeft') ? 30 : 12); this.a.set((k.has('KeyD') ? 1 : 0) - (k.has('KeyA') ? 1 : 0), (k.has('KeyE') ? 1 : 0) - (k.has('KeyQ') ? 1 : 0), (k.has('KeyS') ? 1 : 0) - (k.has('KeyW') ? 1 : 0)).multiplyScalar(sp); cam.quaternion.setFromEuler(new THREE.Euler(f.pitch, f.yaw, 0, 'YXZ')); f.pos.add(this.a.applyQuaternion(cam.quaternion)); f.pos.y = Math.max(f.pos.y, w.course.height(f.pos.x, f.pos.z) + 0.4); cam.position.copy(f.pos); cam.fov = 58; this.firstPerson('free', s); }
     else if (r.view === 'auto') this.direct(cam, s, w, dt); else { this.camera.update(cam, this.avatar, s, w.course, dt); this.firstPerson(this.camera.mode, s); }
-    this.audio.frame(r.on && !p.done ? s : null, this.avatar, Math.min(1, slow), 0, 0.3); this.bar?.set(p.tick);
+    this.audio.frame(r.on && !p.done ? s : null, this.avatar, Math.min(1, slow), 0, 0.3); this.bar?.set(p.tick); this.wake += dt; this.bar?.idle(r.on && !p.done && r.view !== 'free' && this.wake > 3);
   }
   /** The automatic edit: ride along on snow, then cut to a new angle for each jump. */
   private direct(cam: THREE.PerspectiveCamera, s: SimState, w: World, dt: number): void {

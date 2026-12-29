@@ -61,6 +61,11 @@ describe('saves', () => {
     const d = parse(JSON.stringify({ v: 1, settings: { master: 'loud', fov: 1.1 }, runs: null })); expect(d.settings.master).toBe(defaults().settings.master); expect(d.settings.fov).toBe(1.1); expect(d.runs).toBe(0); expect(d.outfits).toHaveLength(3);
     expect(merge({ a: 1 }, { a: NaN, b: 2 })).toEqual({ a: 1 });
   });
+  test('unknown choices and wild numbers are swapped for safe ones', () => {
+    const d = parse(JSON.stringify({ v: 1, settings: { help: 'expert', quality: 'ultra', camera: 'drone', scale: 40, fov: -3 }, discipline: 'sled', grabs: { ski: ['Nope', 'Mute'], board: 'none' } }));
+    expect([d.settings.help, d.settings.quality, d.settings.camera, d.settings.scale, d.settings.fov, d.discipline]).toEqual(['normal', 'auto', 'chase', 1, 0.8, 'ski']);
+    expect(d.grabs.ski).toEqual(['Safety', 'Mute', 'Japan']); expect(d.grabs.board).toEqual(['Indy', 'Method', 'Melon']);
+  });
   test('remapping spots two actions on one key', () => {
     expect(clashes(DEFAULT_KEYS).size).toBe(0); const k = structuredClone(DEFAULT_KEYS); k.butter = ['KeyA']; expect([...clashes(k).values()][0]).toEqual(['left', 'butter']);
   });

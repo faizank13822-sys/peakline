@@ -30,7 +30,7 @@ export function snowMaterial(): THREE.MeshStandardMaterial {
       vec2 P = vTrail;
       // Snowcats lay corduroy in passes, each slightly out of step with the last.
       float lane = floor(P.x / 5.4 + 0.5), laneU = P.x - lane * 5.4;
-      pkSeam = smoothstep(2.62, 2.7, abs(laneU));
+      float seamW = max(0.04, fwidth(P.x)); pkSeam = smoothstep(2.66 - seamW, 2.66 + seamW, abs(laneU) + 0.04) * min(1.0, 0.07 / seamW);
       vec2 cp = vec2(P.x / 1.4 + lane * 0.37 + 0.02 * sin(P.y * 0.09 + lane * 2.0), P.y / 2.8 + lane * 0.21);
       pkCord = texture2D(uCord, cp);
       pkPow = texture2D(uPow, P / 6.0);
@@ -293,15 +293,16 @@ function dyeLines(c: Course, color: string): THREE.Mesh | null {
 /** Everything beyond the park: ridges, peaks and the valley, one continuous sheet. */
 function mountains(park: Park): THREE.Mesh {
   const c = park.course, s = park.def.scenery.ridge, from = -78, to = c.length + 188, W = 250;
-  const around = 540, rings = 140, far = 9000, sea = park.def.scenery.cloudSea;
+  const rings = 156, far = 9000, sea = park.def.scenery.cloudSea;
   // Walk the rectangle around the park, fanning out at the corners.
   const base: [number, number, number, number][] = [];
   const sides: [number, number, number, number, number, number][] = [
     [-W, from, W, from, 0, -1], [W, from, W, to, 1, 0], [W, to, -W, to, 0, 1], [-W, to, -W, from, -1, 0],
   ];
-  const lens = [140, to - from, 140, to - from], total = lens.reduce((a, b) => a + b) + 4 * 520;
+  // The two downhill corners fill most of the view, so they get the finest steps.
+  const counts = [8, 0, 16, 0].map((v) => v || Math.min(170, Math.round((to - from) / 17))), fans = [34, 120, 120, 34];
   sides.forEach(([u0, d0, u1, d1, nu, nd], i) => {
-    const n = Math.max(6, Math.round(around * lens[i] / total)), next = sides[(i + 1) % 4], fan = Math.round(around * 520 / total);
+    const n = counts[i], next = sides[(i + 1) % 4], fan = fans[i];
     for (let k = 0; k < n; k++) base.push([lerp(u0, u1, k / n), lerp(d0, d1, k / n), nu, nd]);
     for (let k = 0; k < fan; k++) { const t = k / fan * Math.PI / 2; base.push([u1, d1, nu * Math.cos(t) + next[4] * Math.sin(t), nd * Math.cos(t) + next[5] * Math.sin(t)]); }
   });
@@ -311,8 +312,9 @@ function mountains(park: Park): THREE.Mesh {
     // Bend the grid before folding the noise, so ridges wander instead of standing in rows of teeth.
     const wx = x + 420 * noise2(x / 1300 + 3, d / 1300, s.seed + 71) + 130 * noise2(x / 420, d / 420 + 9, s.seed + 72), wd = d + 420 * noise2(x / 1300, d / 1300 + 5, s.seed + 73) + 130 * noise2(x / 420 + 7, d / 420, s.seed + 74);
     let ridge = 0, a = 1, f = 1 / 1750, prev = 1;
-    for (let o = 0; o < 6; o++) { const v = noise2(wx * f + s.seed * 3.1, wd * f + s.seed * 1.7, s.seed + o * 7); let n = 1.1 - Math.sqrt(v * v + (o < 2 ? 0.022 : 0.006)); n *= n; ridge += n * a * prev; prev = Math.min(1, n); a *= 0.44; f *= 2.07; }
-    const mass = 0.55 + 0.75 * (noise2(x / 3800 + 9, d / 3800, s.seed + 60) * 0.5 + 0.5);
+    const gap = 14 + r * 0.043;
+    for (let o = 0; o < 6; o++) { const keep = smooth(1.3, 2.8, 1 / (f * gap)); if (keep <= 0) break; const v = noise2(wx * f + s.seed * 3.1, wd * f + s.seed * 1.7, s.seed + o * 7); let n = 1.1 - Math.sqrt(v * v + (o < 2 ? 0.022 : 0.006)); n *= n; ridge += lerp(0.42, n, keep) * a * prev; prev = Math.min(1, n); a *= 0.44; f *= 2.07; }
+    const mass = 0.42 + 1.25 * Math.pow(noise2(x / 2300 + 9, d / 2300, s.seed + 60) * 0.5 + 0.5, 1.5);
     const env = smooth(s.near * 0.35, s.near * 1.7, r) * (0.55 + 0.45 * smooth(1500, 6000, r));
     const m = valley + (ridge - 0.62) * 560 * s.height * mass * env + 60 * env;
     return lerp(edge, m, smooth(30, 330, r));
