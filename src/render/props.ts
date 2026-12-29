@@ -24,7 +24,7 @@ export class Props {
   private t = 0;
   private c: Course;
   private poolT = 0;
-  hideInMirror: THREE.Object3D[] = [];
+  hideInMirror: THREE.Object3D[] = []; private out: THREE.Object3D[] = [];
   /** Shutters, icicles and railings: left out beyond the distance where they are a pixel or two. */
   private trim = new THREE.Group(); private closeUps: { g: THREE.Group; whole: THREE.Group; at: THREE.Vector3; r: number }[] = [];
 
@@ -412,8 +412,9 @@ export class Props {
   reflect(r: THREE.WebGLRenderer, s: THREE.Scene, c: THREE.PerspectiveCamera, k: number): void {
     if (!this.mirrors.length) return;
     // Ice only shows the nearest houses clearly, so the far ones sit out the second view.
-    const far = this.closeUps.filter((x) => x.at.distanceTo(c.position) > x.r + 170).map((x) => x.whole);
-    for (const m of this.mirrors) m.render(r, s, c, k, [...this.hideInMirror, ...far, this.air]);
+    const out = this.out; out.length = 0; for (const x of this.hideInMirror) out.push(x); out.push(this.air);
+    for (const x of this.closeUps) if (x.at.distanceTo(c.position) > x.r + 170) out.push(x.whole);
+    for (const m of this.mirrors) m.render(r, s, c, k, out);
   }
   mirrorsOff(): void { for (const m of this.mirrors) m.off(); }
   dispose(): void { for (const m of this.mirrors) m.dispose(); }

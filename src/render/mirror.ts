@@ -47,6 +47,7 @@ export class Mirror {
     });
     this.mesh = new THREE.Mesh(g, m); this.mesh.receiveShadow = true; this.mesh.renderOrder = 2;
   }
+  private size = new THREE.Vector2(); private was: boolean[] = [];
   private v = new THREE.Vector3(); private t = new THREE.Vector3(); private plane = new THREE.Plane(); private clip = new THREE.Vector4(); private q = new THREE.Vector4();
   render(r: THREE.WebGLRenderer, scene: THREE.Scene, cam: THREE.PerspectiveCamera, k: number, hide: THREE.Object3D[]): void {
     const s = this.sheet, d = Math.max(s.d0 + 4, Math.min(s.d1 - 4, -cam.position.z + 9)), u = (s.u0 + s.u1) / 2, x = this.course.centre(d) + u;
@@ -54,7 +55,7 @@ export class Mirror {
     this.uniforms.uOn.value = 1;
     this.p.set(x, this.course.ground(u, d), -d);
     if (this.flat) this.n.set(0, 1, 0); else { const e = 5; this.n.set(0, 2 * e, -(this.course.ground(u, d - e) - this.course.ground(u, d + e))).normalize(); }
-    const size = r.getDrawingBufferSize(new THREE.Vector2()), w = Math.max(64, Math.round(size.x * k)), h = Math.max(64, Math.round(size.y * k));
+    const size = r.getDrawingBufferSize(this.size), w = Math.max(64, Math.round(size.x * k)), h = Math.max(64, Math.round(size.y * k));
     if (this.rt.width !== w || this.rt.height !== h) this.rt.setSize(w, h);
     const c = this.cam, mirror = (o: THREE.Vector3) => { const q = this.v.copy(o).sub(this.p).dot(this.n); return o.addScaledVector(this.n, -2 * q); };
     c.position.copy(cam.position); mirror(c.position);
@@ -67,11 +68,11 @@ export class Mirror {
     const pr = c.projectionMatrix, cl = this.clip.set(this.plane.normal.x, this.plane.normal.y, this.plane.normal.z, this.plane.constant), q = this.q;
     q.x = (Math.sign(cl.x) + pr.elements[8]) / pr.elements[0]; q.y = (Math.sign(cl.y) + pr.elements[9]) / pr.elements[5]; q.z = -1; q.w = (1 + pr.elements[10]) / pr.elements[14];
     cl.multiplyScalar(2 / cl.dot(q)); pr.elements[2] = cl.x; pr.elements[6] = cl.y; pr.elements[10] = cl.z + 1 - 0.003; pr.elements[14] = cl.w;
-    const was = hide.map((o) => o.visible); hide.forEach((o) => { o.visible = false; }); this.mesh.visible = false;
+    const was = this.was; for (let i = 0; i < hide.length; i++) { was[i] = hide[i].visible; hide[i].visible = false; } this.mesh.visible = false;
     const tex = this.uniforms.uMirror.value; this.uniforms.uMirror.value = null;
     r.setRenderTarget(this.rt); r.clear(); r.render(scene, c); r.setRenderTarget(null);
     this.uniforms.uMirror.value = tex;
-    hide.forEach((o, i) => { o.visible = was[i]; }); this.mesh.visible = true;
+    for (let i = 0; i < hide.length; i++) hide[i].visible = was[i]; this.mesh.visible = true;
   }
   off(): void { this.uniforms.uOn.value = 0; }
   dispose(): void { this.rt.dispose(); }

@@ -15,7 +15,7 @@ export class RideCamera {
   mode: CamMode = 'chase';
   settings: CamSettings = { shake: 1, fov: 1, motion: 1, reduced: false };
   private dir = new V(0, 0, -1); private pos = new V(); private aim = new V(); private roll = 0; private fov = 62; private trauma = 0; private t = 0; private fresh = true;
-  private a = new V(); private b = new V(); private c = new V(); private air = 0; private side = 1; private q = new THREE.Quaternion(); private m = new THREE.Matrix4(); private back = 0;
+  private a = new V(); private b = new V(); private c = new V(); private air = 0; private side = 1; private q = new THREE.Quaternion(); private q2 = new THREE.Quaternion(); private m = new THREE.Matrix4(); private back = 0;
   knock(x: number): void { this.trauma = Math.min(1, this.trauma + x); }
   cut(): void { this.fresh = true; }
 
@@ -38,7 +38,9 @@ export class RideCamera {
     this.air += (flying - this.air) * (fresh ? 1 : 1 - Math.exp(-dt * (flying > this.air ? 3.4 : 2.2)));
     const slope = clamp(hs > 1 ? v.y / hs : -course.steep(d), -0.9, 0.35), c = who.centre;
 
-    if (this.mode === 'first' && s.mode !== 'crash') { this.first(cam, who, dt, speed); this.fresh = false; return; }
+    // In first person, skip what is closer than an arm's length, or the jacket fills the view.
+    const first = this.mode === 'first' && s.mode !== 'crash'; cam.near = first ? 0.62 : 0.2;
+    if (first) { this.first(cam, who, dt, speed); this.fresh = false; return; }
     const close = this.mode === 'close', trick = this.mode === 'trick' && s.mode === 'air';
     const back = (close ? 2.7 : 4.05) + this.air * (close ? 1.0 : 1.75) + (calm ? 0 : Math.min(0.9, speed * 0.02));
     this.back += (back - this.back) * (fresh ? 1 : 1 - Math.exp(-dt * 5));
@@ -80,7 +82,7 @@ export class RideCamera {
     if (who.motion.mode !== 'air') {
       // On snow, steady the horizon and look where you are going.
       const v = this.a.copy(who.vel); if (v.lengthSq() < 1) v.copy(this.dir); v.normalize(); v.y -= 0.1; this.m.lookAt(this.b.set(0, 0, 0), v, this.c.set(0, 1, 0));
-      head.slerp(new THREE.Quaternion().setFromRotationMatrix(this.m), 0.72);
+      head.slerp(this.q2.setFromRotationMatrix(this.m), 0.72);
     }
     if (this.fresh) cam.quaternion.copy(head); else cam.quaternion.slerp(head, 1 - Math.exp(-dt * 16));
     this.fov += ((set.reduced ? 72 : 72 + 14 * smooth(6, 33, speed)) * set.fov - this.fov) * (1 - Math.exp(-dt * 4)); cam.fov = clamp(this.fov, 40, 105);
