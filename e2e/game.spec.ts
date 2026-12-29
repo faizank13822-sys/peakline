@@ -109,3 +109,13 @@ test.describe('on a phone', () => {
     await finger('.t-btn.mini:has-text("Pause")'); await lift(); await expect.poll(async () => (await state(page)).screen).toBe('pause');
   });
 });
+
+test('a replay clip records and downloads as a video', async ({ page }) => {
+  await page.evaluate(async () => { const P = window.__peakline; await P.load('last-light'); });
+  await page.keyboard.press('Space');
+  await page.evaluate(async () => { const P = window.__peakline; P.game.begin(); P.bot('handsOff', 63); P.draw(); await new Promise((r) => setTimeout(r, 300)); await (P.game as unknown as { watchLast(): void }).watchLast(); P.game.stepMode = false; });
+  const button = page.getByRole('button', { name: 'Record clip' }); await button.click(); const stop = page.getByRole('button', { name: 'Stop and save' }); await expect(stop).toBeVisible(); await page.waitForTimeout(5000);
+  const [file] = await Promise.all([page.waitForEvent('download'), stop.click()]);
+  expect(file.suggestedFilename()).toMatch(/^peakline-last-light\.(mp4|webm)$/); await file.saveAs('test-results/clip.bin');
+  const { statSync } = await import('node:fs'); expect(statSync('test-results/clip.bin').size).toBeGreaterThan(20000);
+});
