@@ -72,7 +72,7 @@ export const LANDING = { off: 15, offRange: 60, lean: 25, leanRange: 30, impact:
 
 export const RAIL = { snap: 0.6, angle: 35 * D, friction: 0.035, quarter: 0.2, tap: 0.16, drift: 0.55, noise: 0.5, nudge: 0.62 };
 
-export const PIPE = { pump: 1.7, homing: 0.42 };
+export const PIPE = { pump: 1.0, homing: 0.42, drag: 0.0052 };
 
 export const BUTTER = { spin: 210 * D, minTime: 0.35, minSpeed: 2.5 };
 

@@ -74,8 +74,10 @@ export class Input {
     if (on && e.repeat) { if (!this.live) this.menuKey(e.code, true); return; }
     this.setDevice('keyboard');
     if (on) this.down.add(e.code); else { this.down.delete(e.code); return; }
-    for (const a of ['skip', 'camera', 'restart', 'pause'] as const) if (this.keys[a].includes(e.code)) this.fire(a);
-    if (!this.live) this.menuKey(e.code, false);
+    // Decide once whether this press belongs to the ride or to a menu, so one key never does both.
+    const riding = this.live;
+    for (const a of ['skip', 'camera', 'restart', 'pause'] as const) if (this.keys[a].includes(e.code) && (riding || e.code !== 'Escape')) this.fire(a);
+    if (!riding) this.menuKey(e.code, false);
   }
   private menuKey(c: string, repeat: boolean): void {
     const m: Record<string, Press> = { ArrowUp: 'up', ArrowDown: 'down', ArrowLeft: 'left', ArrowRight: 'right', KeyW: 'up', KeyS: 'down', KeyA: 'left', KeyD: 'right' };

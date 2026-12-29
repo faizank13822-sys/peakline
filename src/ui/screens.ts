@@ -59,7 +59,7 @@ export class Screens {
   private row(t: string, s: string, on: () => void): HTMLButtonElement { return h('button', { class: 'row', type: 'button', onclick: () => { this.g.audio.ui('ok'); on(); } }, h('b', {}, t), s ? h('span', {}, s) : null); }
   private card(el: HTMLElement, p: ParkDef): void {
     const d = this.g.store.data, key = `${p.id}:${d.discipline}`, best = d.bests[key]?.score ?? 0, medal = d.medals[p.id] ?? 0;
-    el.replaceChildren(h('header', {}, h('span', { class: 'kind' }, `${p.kind}, ${p.place.toLowerCase()}`), h('h2', {}, p.name)), h('p', {}, p.blurb),
+    el.replaceChildren(h('div', { class: 'about' }, h('span', { class: 'kind' }, `${p.kind}, ${p.place.toLowerCase()}`), h('h2', {}, p.name), h('p', {}, p.blurb)),
       h('div', { class: 'medals' }, ...[0, 1, 2].map((i) => h('div', { class: medal > i ? 'got' : '' }, h('i', { class: `coin c${i + 1}` }), h('span', { class: 'num' }, fmt(p.medals[i])), h('small', {}, MEDAL[i + 1])))),
       h('ul', { class: 'goals' }, ...p.goals.map((g) => h('li', { class: d.goals.includes(`${p.id}:${g.id}`) ? 'done' : '' }, g.text))),
       h('footer', {}, h('div', {}, h('small', {}, 'Your best'), h('b', { class: 'num' }, best ? fmt(best) : 'None yet')), this.go(this.mode === 'contest' ? 'Start contest' : 'Ride', () => this.g.play(p.id, this.mode), 'btn main')));

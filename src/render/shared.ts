@@ -16,6 +16,7 @@ export const U = {
   uFogDensity: { value: 0.001 },
   uFogHeight: { value: 60 },
   uFogOn: { value: 1 },
+  uCover: { value: 0 },
   uDetail: { value: 1 },
   uSparkle: { value: 1 },
   uSnowLift: { value: new THREE.Color() },
@@ -31,6 +32,11 @@ float pkFbm(vec2 p){ float s = 0.0, a = 0.5; for (int i = 0; i < 4; i++){ s += a
 const HAZE_GLSL = /* glsl */ `
 uniform vec3 uSunDir, uHorizon, uGlow;
 uniform float uFogDensity, uFogHeight, uFogOn;
+uniform float uCover, uTime;
+float pkCH(vec2 p){ p = fract(p * vec2(0.1031, 0.1030)); p += dot(p, p.yx + 33.33); return fract((p.x + p.y) * p.x); }
+float pkCN(vec2 p){ vec2 i = floor(p), f = fract(p); f = f*f*(3.0-2.0*f); return mix(mix(pkCH(i), pkCH(i+vec2(1,0)), f.x), mix(pkCH(i+vec2(0,1)), pkCH(i+vec2(1,1)), f.x), f.y); }
+// Gaps in the cloud slide over the mountain and take the sunlight with them.
+float pkCloudGap(vec3 w){ if (uCover <= 0.0) return 1.0; vec2 q = (w.xz - uSunDir.xz / max(uSunDir.y, 0.1) * (w.y + 900.0)) * 0.0042 + vec2(uTime * 0.018, uTime * 0.007); float n = pkCN(q) * 0.6 + pkCN(q * 2.3 + 4.0) * 0.3 + pkCN(q * 5.1) * 0.1; return 0.04 + 0.96 * smoothstep(uCover - 0.13, uCover + 0.02, n + 0.13); }
 vec3 pkHazeColor(vec3 dir){
   float s = max(dot(normalize(dir), uSunDir), 0.0);
   return mix(uHorizon, uGlow, 0.72 * pow(s, 5.0) + 0.18 * pow(s, 1.5));
@@ -76,6 +82,9 @@ export function patchThree(): void {
     #if ( UNROLLED_LOOP_INDEX == 0 ) && defined( USE_SHADOWMAP ) && ( NUM_DIR_LIGHT_SHADOWS > 1 )
       directLight.color *= receiveShadow ? getShadow( directionalShadowMap[ 1 ], directionalLightShadows[ 1 ].shadowMapSize, directionalLightShadows[ 1 ].shadowIntensity, directionalLightShadows[ 1 ].shadowBias, directionalLightShadows[ 1 ].shadowRadius, vDirectionalShadowCoord[ 1 ] ) : 1.0;
     #endif
+    #ifdef USE_FOG
+    if ( UNROLLED_LOOP_INDEX == 0 ) directLight.color *= pkCloudGap( vPkWorld );
+    #endif
     #ifdef PK_SUN_OUT
     if ( UNROLLED_LOOP_INDEX == 0 ) pkSunLit = directLight.color;
     #endif
@@ -120,6 +129,6 @@ export function applyLight(l: Light): void {
   U.uSunDir.value.set(Math.sin(a) * Math.cos(e), Math.sin(e), -Math.cos(a) * Math.cos(e));
   U.uSunColor.value.set(l.sun).multiplyScalar(l.sunPower);
   U.uZenith.value.set(l.zenith); U.uMid.value.set(l.mid); U.uHorizon.value.set(l.fog); U.uGlow.value.set(l.glow);
-  U.uFogDensity.value = l.fogDensity; U.uFogHeight.value = l.fogHeight;
+  U.uCover.value = l.cover ?? 0; U.uFogDensity.value = l.fogDensity; U.uFogHeight.value = l.fogHeight;
   U.uSnowLift.value.set(l.skyFill).lerp(c.set(l.sun), 0.35);
 }

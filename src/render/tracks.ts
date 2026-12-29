@@ -38,7 +38,7 @@ export class Tracks {
     });
     this.mesh = new THREE.Mesh(g, m); this.mesh.frustumCulled = false; this.mesh.receiveShadow = true; this.mesh.renderOrder = 3;
   }
-  glow(p: THREE.Vector3, style: number): void { this.uniforms.uRider.value.copy(p); this.uniforms.uWarm.value = Math.pow(style, 1.5); }
+  glow(p: THREE.Vector3, style: number): void { this.uniforms.uRider.value.copy(p); this.uniforms.uWarm.value = Math.pow(style, 2.4); }
   clear(): void { this.head = [0, 0]; this.open = [false, false]; (this.pos.array as Float32Array).fill(0); this.pos.clearUpdateRanges(); this.pos.needsUpdate = true; }
   lift(k: number): void { this.open[k] = false; }
   /** Extend ski k's line to a point on the snow. */

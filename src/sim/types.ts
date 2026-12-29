@@ -26,6 +26,8 @@ export interface SimOptions {
   grabs: [string, string, string];
   /** Featured trick for the Daily Run. */
   featured?: Featured;
+  /** Rolling start for lessons, in m/s. */
+  drop?: number;
 }
 
 export type SimEvent =

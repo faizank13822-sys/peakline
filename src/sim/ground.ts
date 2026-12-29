@@ -1,5 +1,5 @@
 /** Riding on snow: gravity, edges, brakes, and the moment the ground falls away. */
-import { DT, G, RIDE, SNOW } from '../config';
+import { DT, G, PIPE, RIDE, SNOW } from '../config';
 import { startAir } from './air';
 import { stepButter } from './butter';
 import { crash } from './crash';
@@ -69,10 +69,10 @@ export function stepGround(w: World, s: SimState, inp: InputFrame): void {
       yaw -= RIDE.align * slip * clamp(speed / 2.5, 0, 1);
       if (Math.abs(steer) < 0.1 && !s.inPipe && speed > 2.5) {
         // With no input the rider relaxes toward the fall line of the run.
-        set(want, c.bend(d) - (d < c.finish ? clamp((s.p.x - c.centre(d)) * 0.012, -0.12, 0.12) : 0), 0, -1);
+        set(want, c.bend(d) - (d < c.finish ? clamp((s.p.x - c.centre(d)) * 0.03, -0.2, 0.2) : 0), 0, -1);
         flatten(want, s.n); norm(want);
         const a = signedAngle(dir, want, s.n);
-        if (Math.abs(a) < 1.2) yaw += clamp(a, -0.35, 0.35) * RIDE.lineAssist * 2;
+        if (Math.abs(a) < 1.2) yaw += clamp(a, -0.35, 0.35) * RIDE.lineAssist * 2.6;
       }
       rotate(s.f, s.n, yaw * DT);
     }
@@ -102,7 +102,7 @@ export function stepGround(w: World, s: SimState, inp: InputFrame): void {
 
   // Gravity, sliding friction and air.
   s.v.y -= G * DT;
-  const drag = RIDE.dragStand + (RIDE.dragTuck - RIDE.dragStand) * s.tuck + snow.drag;
+  const drag = RIDE.dragStand + (RIDE.dragTuck - RIDE.dragStand) * s.tuck + snow.drag + (s.inPipe ? PIPE.drag : 0);
   speed = len(s.v);
   if (speed > 1e-4) {
     const f = ((touching ? snow.friction * G * Math.max(0, s.n.y) : 0) + drag * speed * speed) * DT;
@@ -154,7 +154,7 @@ export function stepGround(w: World, s: SimState, inp: InputFrame): void {
     addScaled(s.p, contact.n, -contact.dist);
     if (vn < 0) {
       addScaled(s.v, contact.n, -vn);
-      if (vn < -5.5 && s.modeT > 0.1) { copy(s.n, contact.n); crash(w, s, 'side', -vn, null); return; }
+      if (vn < (contact.form >= 0 && (c.forms[contact.form].style === 'park' || c.forms[contact.form].style === 'roof') ? -5.5 : -13) && s.modeT > 0.1) { copy(s.n, contact.n); crash(w, s, 'side', -vn, null); return; }
     }
     s.loose = 0;
   } else s.loose += DT;

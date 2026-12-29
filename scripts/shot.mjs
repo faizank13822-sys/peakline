@@ -18,7 +18,7 @@ let t = Date.now();
 if (park !== '-') { await p.evaluate((id) => window.P.load(id), park); console.log('park loaded in', Date.now() - t, 'ms'); }
 for (let i = 0; i < rest.length; i += 2) {
   t = Date.now();
-  try { const out = await p.evaluate(rest[i + 1]); await p.screenshot({ path: `.shots/${rest[i]}.png`, timeout: 120000 }); console.log(rest[i], Date.now() - t, 'ms', out === undefined ? '' : JSON.stringify(out)); } catch (e) { console.log(rest[i], 'FAILED', String(e).slice(0, 600)); }
+  try { const out = await p.evaluate(rest[i + 1]); await p.waitForTimeout(320); await p.screenshot({ path: `.shots/${rest[i]}.png`, timeout: 120000 }); console.log(rest[i], Date.now() - t, 'ms', out === undefined ? '' : JSON.stringify(out)); } catch (e) { console.log(rest[i], 'FAILED', String(e).slice(0, 600)); }
 }
 await b.close();
 try { process.kill(-srv.pid); } catch {}

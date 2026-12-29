@@ -98,6 +98,13 @@ export class Props {
   }
   private gate(): void {
     const d = this.c.startD, k = new Kit(), p = this.on(0, d + 0.6); k.at(p.x, p.y, p.z);
+    if (this.c.steep(d + 4) > 0.33) {
+      // Steep starts get an open gate, so the drop is in full view.
+      for (const s of [-1, 1]) k.put(G.cyl(), 'red', 0.09, 1.15, 0.09, s * 0.62, 0.45, 0.1).put(G.ball(), 'amber', 0.13, 0.13, 0.13, s * 0.62, 1.06, 0.1).box('darkwood', 0.16, 1.5, 0.16, s * 2.6, 0.4, 0.3).box('wood', 0.06, 0.62, 1.5, s * 2.6, 0.75, 1.05);
+      k.build(this.dressing);
+      this.flags([2.9, 5.4, 7.9].flatMap((u) => [this.place(u, d, 0), this.place(-u, d, Math.PI)]), '#E4572E');
+      return;
+    }
     for (const s of [-1, 1]) {
       k.box('darkwood', 0.24, 3.7, 0.24, s * 2.3, 1.6, 0.6).box('darkwood', 0.24, 3.7, 0.24, s * 2.3, 1.6, 3.4).box('wood', 0.09, 1.0, 2.9, s * 2.3, 0.55, 2).box('darkwood', 0.16, 0.16, 3.1, s * 2.3, 1.1, 2);
       k.put(G.cyl(), 'red', 0.09, 1.15, 0.09, s * 0.62, 0.45, 0.1); k.put(G.ball(), 'amber', 0.13, 0.13, 0.13, s * 0.62, 1.06, 0.1);
@@ -269,10 +276,10 @@ export class Props {
     for (const s of [-1, 1]) for (let d = -30; d < c.length + 30;) {
       const w = 8 + r() * 5, dep = 8 + r() * 4, floors = 2 + Math.floor(r() * 2.2), gap = 1.4 + r() * 3.4, dd = d + w / 2, u = s * (c.shape.half(dd) + 1.6 + dep / 2 + r() * 0.8);
       const p = this.on(s * (c.shape.half(dd) + 0.8), dd); const x = c.centre(dd) + u;
-      this.house(kit, x, p.y, -dd, s > 0 ? -Math.PI / 2 : Math.PI / 2, w, dep, floors, r);
+      this.house(kit, x, p.y, -dd, s > 0 ? Math.PI / 2 : -Math.PI / 2, w, dep, floors, r);
       if (++count % 6 === 0) { kits.push(kit); kit = new Kit(); }
       // A second row steps up the hillside behind.
-      if (r() < 0.75) { const u2 = u + s * (dep + 6 + r() * 5); this.house(kit, c.centre(dd) + u2, c.nominal(u2, dd) - 0.6, -dd, s > 0 ? -Math.PI / 2 : Math.PI / 2, w * 0.95, 8, 2 + Math.floor(r() * 2), r); }
+      if (r() < 0.75) { const u2 = u + s * (dep + 6 + r() * 5); this.house(kit, c.centre(dd) + u2, c.nominal(u2, dd) - 0.6, -dd, s > 0 ? Math.PI / 2 : -Math.PI / 2, w * 0.95, 8, 2 + Math.floor(r() * 2), r); }
       d += w + gap;
     }
     kits.push(kit); for (const k of kits) k.build(this.dressing);

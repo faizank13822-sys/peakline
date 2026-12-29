@@ -11,14 +11,14 @@ export function snowMaterial(): THREE.MeshStandardMaterial {
   const m = new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 0.8, metalness: 0, envMapIntensity: 0.55 });
   m.defines = { PK_SUN_OUT: '' };
   hook(m, 'snow', (s) => {
-    Object.assign(s.uniforms, { uCord: { value: corduroyMap() }, uPow: { value: powderMap() }, uIceMap: { value: iceMap() }, uGrain: { value: grainMap() } });
+    Object.assign(s.uniforms, { uCord: { value: corduroyMap() }, uPow: { value: powderMap() }, uIceMap: { value: iceMap() }, uGrain: { value: grainMap() }, uRockC: { value: rockColor() }, uRockN: { value: rockNormal() } });
     s.vertexShader = inject(s.vertexShader, 'fog_pars_vertex', 'attribute vec3 aSnow; attribute vec2 aTrail; varying vec3 vSnow; varying vec2 vTrail;');
     s.vertexShader = inject(s.vertexShader, 'fog_vertex', 'vSnow = aSnow; vTrail = aTrail;');
     s.fragmentShader = inject(s.fragmentShader, 'fog_pars_fragment', /* glsl */ `
       varying vec3 vSnow; varying vec2 vTrail;
-      uniform sampler2D uCord, uPow, uIceMap, uGrain;
+      uniform sampler2D uCord, uPow, uIceMap, uGrain, uRockC, uRockN;
       uniform float uDetail, uSparkle; uniform vec3 uSnowLift;
-      vec3 pkSunLit; vec4 pkCord, pkPow, pkPow2, pkIce; vec3 pkMix; float pkDist, pkSeam; vec3 pkFlatN;
+      vec3 pkSunLit; float pkBareRock; vec4 pkCord, pkPow, pkPow2, pkIce; vec3 pkMix; float pkDist, pkSeam; vec3 pkFlatN;
       ${NOISE_GLSL}
       float pkGlint(vec2 p, float cell, vec3 h){
         vec4 g = texture2D(uGrain, p / (256.0 * cell));
@@ -43,6 +43,10 @@ export function snowMaterial(): THREE.MeshStandardMaterial {
       vec3 snowC = mix(vec3(0.84, 0.87, 0.91), vec3(0.91, 0.93, 0.96), pkMix.y);
       snowC *= 0.955 + 0.1 * broad + 0.07 * (pkPow.a - 0.45) * pkMix.y + 0.10 * (pkCord.a - 0.55) * pkMix.x;
       snowC = mix(snowC, vec3(0.50, 0.66, 0.74) * (0.85 + 0.35 * pkIce.a), pkMix.z * 0.8);
+      // Wind strips the steepest faces down to rock.
+      { vec3 gx = normalize(cross(dFdx(vPkWorld), dFdy(vPkWorld))); float up = abs(gx.y);
+        pkBareRock = vSnow.y * (1.0 - smoothstep(0.66, 0.80, up + (pkPow2.a - 0.45) * 0.5 + (patchy - 0.5) * 0.25)) * smoothstep(0.0, 0.2, 0.97 - up);
+        snowC = mix(snowC, texture2D(uRockC, vPkWorld.zy * 0.13 + vPkWorld.x * 0.07).rgb * 0.85, pkBareRock); }
       diffuseColor.rgb = snowC;`);
     s.fragmentShader = inject(s.fragmentShader, 'roughnessmap_fragment', /* glsl */ `
       roughnessFactor = pkMix.x * (0.60 + 0.22 * pkCord.a) + pkMix.y * (0.74 + 0.2 * pkPow.a) + pkMix.z * (0.16 + 0.3 * pkIce.a);
@@ -51,7 +55,7 @@ export function snowMaterial(): THREE.MeshStandardMaterial {
       pkFlatN = normal;
       vec2 dn = (pkCord.xy - 0.502) * 2.0 * pkMix.x * 0.85 + (pkPow.xy - 0.502) * 2.0 * (pkMix.y * 0.75 + pkMix.x * 0.16) + (pkPow2.xy - 0.502) * (0.55 * pkMix.y + 0.22 * pkMix.x) + (pkIce.xy - 0.502) * 1.3 * pkMix.z;
       dn.x += sign(laneU) * pkSeam * 0.35 * pkMix.x;
-      dn *= uDetail * 0.85;
+      dn *= uDetail * 0.85; dn = mix(dn, (texture2D(uRockN, vPkWorld.zy * 0.13 + vPkWorld.x * 0.07).xy - 0.502) * 2.6, pkBareRock);
       vec3 tu = (viewMatrix * vec4(1.0, 0.0, 0.0, 0.0)).xyz, td = (viewMatrix * vec4(0.0, 0.0, -1.0, 0.0)).xyz;
       normal = normalize(normal + tu * dn.x + td * dn.y);`);
     s.fragmentShader = inject(s.fragmentShader, 'lights_fragment_end', /* glsl */ `
@@ -68,7 +72,7 @@ export function snowMaterial(): THREE.MeshStandardMaterial {
           vec3 h = normalize((vec4(normalize(L + V), 0.0) * viewMatrix).xyz);
           float lod = log2(max(pkDist, 1.0) * 0.0019 / 0.0035), k = max(floor(lod), 0.0), c = 0.0035 * exp2(k);
           float g = mix(pkGlint(P, c, h), pkGlint(P, c * 2.0, h), lod < 0.0 ? 0.0 : fract(lod)) * (0.4 + 0.6 * exp(-pkDist * 0.09));
-          reflectedLight.directSpecular += pkSunLit * g * near * uSparkle * 1.5 * (0.35 + 0.65 * pkMix.y);
+          reflectedLight.directSpecular += (1.0 - pkBareRock) * pkSunLit * g * near * uSparkle * 1.5 * (0.35 + 0.65 * pkMix.y);
         }
       }`);
   });
@@ -152,7 +156,7 @@ function runMeshes(park: Park, mat: THREE.Material, group: THREE.Group): void {
 /** A ramp, cliff top or roof as a solid, cut where it meets the ground. */
 export function formGeometry(c: Course, f: Form): THREE.BufferGeometry {
   const n = Math.ceil((f.d1 - f.d0) / 0.5), tall = Math.max(...Array.from(f.h, (y, i) => y - c.ground(f.u, f.d0 + i * 0.25)));
-  const flank = Math.min(14, tall / Math.max(0.3, f.side) + 0.6), us: number[] = [];
+  const flank = f.style === 'natural' || f.style === 'cliff' ? f.lipHeight / f.side * 1.6 + 1.4 : Math.min(14, tall / Math.max(0.3, f.side) + 0.6), us: number[] = [];
   const m = Math.max(6, Math.ceil(f.hw * 2 / 0.6)), fl = Math.max(3, Math.ceil(flank / 0.5));
   for (let i = fl; i > 0; i--) us.push(-f.hw - flank * i / fl);
   for (let i = 0; i <= m; i++) us.push(-f.hw + 2 * f.hw * i / m);
@@ -184,7 +188,7 @@ export function formGeometry(c: Course, f: Form): THREE.BufferGeometry {
 
 /** Broken rock wall under a cliff lip. */
 function cliffGeometry(c: Course, f: Form): THREE.BufferGeometry {
-  const reach = f.hw + Math.min(12, f.lipHeight / Math.max(0.3, f.side)), n = Math.ceil(reach * 2 / 0.55), rows = Math.max(6, Math.ceil(f.lipHeight / 0.45));
+  const reach = f.hw + f.lipHeight / f.side * 1.6 + 1, n = Math.ceil(reach * 2 / 0.55), rows = Math.max(6, Math.ceil(f.lipHeight / 0.45));
   const pos: number[] = [], uv: number[] = [], idx: number[] = [];
   for (let j = 0; j <= rows; j++) for (let i = 0; i <= n; i++) {
     const u = f.u - reach + 2 * reach * i / n, t = j / rows;
@@ -287,7 +291,7 @@ function dyeLines(c: Course, color: string): THREE.Mesh | null {
 /** Everything beyond the park: ridges, peaks and the valley, one continuous sheet. */
 function mountains(park: Park): THREE.Mesh {
   const c = park.course, s = park.def.scenery.ridge, from = -78, to = c.length + 188, W = 250;
-  const around = 420, rings = 84, far = 9000, sea = park.def.scenery.cloudSea;
+  const around = 540, rings = 140, far = 9000, sea = park.def.scenery.cloudSea;
   // Walk the rectangle around the park, fanning out at the corners.
   const base: [number, number, number, number][] = [];
   const sides: [number, number, number, number, number, number][] = [

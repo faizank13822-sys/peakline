@@ -106,7 +106,8 @@ export class Game {
   /** Put the rider in the gate. Fast enough to feel instant. */
   begin(): void {
     if (!this.park) return;
-    this.world = { course: this.park.course, opt: this.options() }; this.state = createState(this.world, this.mode === 'school' ? this.park.at(LESSONS[this.lessonI].at) : undefined);
+    const opt = this.options(); if (this.mode === 'school') opt.drop = LESSONS[this.lessonI].drop;
+    this.world = { course: this.park.course, opt }; this.state = createState(this.world, this.mode === 'school' ? this.park.at(LESSONS[this.lessonI].at) : undefined);
     this.rec = new Recorder(this.state); this.saved = false; this.acc = 0; this.slow = 1; this.paused = false; this.replaying = false; this.player = null; this.memo = { a: 0, b: 0, c: 0 }; this.lessonDone = 0; this.lessonT = 0;
     this.avatar.reset(this.state); this.camera.mode = this.store.data.settings.camera; this.camera.cut(); this.spray.clear(); this.tracks.lift(0); this.tracks.lift(1); this.hud.reset(); this.setPhase('ride'); this.fadeTo = 0; this.screens.close(); this.hint(); void this.loadGhost();
   }
@@ -121,7 +122,7 @@ export class Game {
   quit(): void { if (this.media) this.media.stop(); this.fadeTo = 0; if (this.replaying) { this.redress(); } this.home(); }
   pause(): void { if (this.phase !== 'ride' || this.paused) return; this.paused = true; this.input.live = false; this.input.release(); this.touch.show(false); this.audio.frame(null, null, 1, 0, 0); this.screens.pause(); }
   resume(): void { this.paused = false; this.screens.close(); this.input.live = true; this.input.release(); this.touch.show(this.input.device === 'touch'); this.last = performance.now(); }
-  async openLocker(): Promise<void> { await this.load(this.park?.def.id ?? 'last-light'); this.world = { course: this.park!.course, opt: this.options() }; this.state = createState(this.world); this.avatar.reset(this.state); this.setPhase('locker'); this.input.live = false; this.lockerPose = { grab: '', t: 0 }; this.screens.locker(); }
+  async openLocker(): Promise<void> { await this.load(this.park?.def.id ?? 'last-light'); this.world = { course: this.park!.course, opt: this.options() }; this.state = createState(this.world, 17); this.avatar.reset(this.state); this.setPhase('locker'); this.input.live = false; this.lockerPose = { grab: '', t: 0 }; this.screens.locker(); }
   closeLocker(): void { this.home(); }
   showGrab(g: string): void { this.lockerPose = { grab: g, t: 0 }; }
 

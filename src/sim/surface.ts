@@ -56,6 +56,8 @@ export interface CourseShape {
   groomedAll?: boolean;
   powderAll?: boolean;
   iceAll?: boolean;
+  /** House fronts: riders are turned back here instead of leaving the park. */
+  wall?: number;
 }
 
 export class Course {
@@ -173,7 +175,13 @@ export class Course {
     if (loose && d > f.d1) y += (d - f.d1) * (f.h[n] - f.h[n - 1]) / (span * STEP);
     if (loose && d < f.d0) y -= (f.d0 - d) * (f.h[1] - f.h[0]) / STEP;
     const over = Math.abs(u - f.u) - f.hw;
-    return over > 0 ? y - over * f.side : y;
+    if (over <= 0) return y;
+    if (f.style !== 'natural' && f.style !== 'cliff') return y - over * f.side;
+    // Wind-built shapes melt into the slope on either side.
+    const reach = f.lipHeight / f.side * 1.6 + 1.5;
+    if (over >= reach) return loose ? this.nominal(u, d) : -Infinity;
+    const g = this.nominal(u, d), k = over / reach;
+    return y > g ? g + (y - g) * (1 - k * k * (3 - 2 * k)) : y;
   }
 
   /** Index of the form that is the top surface here, or -1 for plain ground. */

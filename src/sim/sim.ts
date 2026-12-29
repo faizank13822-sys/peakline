@@ -5,9 +5,9 @@
 import { DT, RIDE } from '../config';
 import { newJudge, settle, type RunSummary } from '../judge/judge';
 import { newAir, stepAir } from './air';
-import { stepCrash } from './crash';
+import { crash, stepCrash } from './crash';
 import { stepGround, stepHike } from './ground';
-import { copy, flatten, len, norm, set, v3 } from './math';
+import { copy, flatten, len, norm, scale, set, v3 } from './math';
 import { newRail, stepRail } from './rail';
 import type { Course } from './surface';
 import { BTN, type InputFrame, type SimOptions, type SimState } from './types';
@@ -58,7 +58,7 @@ export function step(w: World, s: SimState, raw: InputFrame): SimState {
       s.modeT += DT;
       if (Math.abs(inp.steer) > 40 || b & (BTN.tuck | BTN.pop | BTN.brake)) {
         s.mode = 'ground'; s.modeT = 0;
-        copy(s.v, s.f); s.v.x *= RIDE.dropSpeed; s.v.y *= RIDE.dropSpeed; s.v.z *= RIDE.dropSpeed;
+        copy(s.v, s.f); scale(s.v, w.opt.drop ?? RIDE.dropSpeed);
         s.events.push({ type: 'drop' });
       }
       break;
@@ -100,6 +100,15 @@ function guard(w: World, s: SimState, d: number): void {
   if (d < c.startD - 0.2 && s.mode === 'ground') {
     s.p.z = -c.startD;
     if (s.v.z > 0) s.v.z = 0;
+  }
+  const wall = c.shape.wall;
+  if (wall && Math.abs(u) > wall && s.mode !== 'gate') {
+    const side = Math.sign(u), into = s.v.x * side;
+    s.p.x = c.centre(d) + side * wall;
+    if (into > 0) {
+      if (into > 6.5 && s.mode !== 'crash') crash(w, s, 'wall', into, null);
+      s.v.x = -side * Math.min(1.5, into * 0.3);
+    }
   }
   const out = Math.abs(u) > c.shape.bound || d > c.length + 190;
   if (out && s.mode !== 'gate') {

@@ -53,12 +53,15 @@ export interface Light {
   fog: string; fogDensity: number; fogHeight: number;
   exposure: number; stars: number; clouds: number; cloudTint: string;
   gradeShadow: string; gradeHigh: string; contrast: number; saturation: number;
+  /** Moving cloud shadow, 0 to 1. */
+  cover?: number;
 }
 export interface Scenery {
   trees: (u: number, d: number) => number;
   treeSpacing: number;
   treeHeight: [number, number];
   rocks: (u: number, d: number) => number;
+  rockScale?: number;
   dark: boolean;
   ridge: { height: number; near: number; seed: number; snow: number };
   cloudSea?: number;
@@ -82,6 +85,8 @@ export interface ParkDef {
   medals: [number, number, number];
   goals: Goal[];
   gondola: { u: number; h: number };
+  /** Where the finish line sits. Defaults to just before the end. */
+  finishAt?: At;
 }
 
 export interface Tree { x: number; y: number; z: number; h: number; kind: number; rot: number; lean: number; snow: number }
@@ -188,12 +193,13 @@ export function buildPark(def: ParkDef): Park {
   marks.set('end', course.length); marks.set('finish', course.finish);
 
   const at = (a: At): number => {
-    if (typeof a === 'number') return a;
+    if (typeof a === 'number' || /^\d+$/.test(a)) return Number(a);
     const m = /^([a-z0-9]+)([+-][\d.]+)?$/i.exec(a);
     const base = m && marks.get(m[1]);
     if (base === undefined || base === null) throw new Error(`${def.id}: unknown mark "${a}"`);
     return base + (m![2] ? parseFloat(m![2]) : 0);
   };
+  if (def.finishAt !== undefined) { course.finish = at(def.finishAt); marks.set('finish', course.finish); }
   if (def.curve) course.curve = def.curve.map(([a, x]): [number, number] => [at(a), x]).sort((a, b) => a[0] - b[0]);
 
   if (def.pipe) {
@@ -302,7 +308,7 @@ function scatter(park: Park): void {
         park.trees.push({ x, y: y - 0.25, z: -dd, h, kind: Math.floor(kind * 5), rot: rot * Math.PI * 2, lean: (lean - 0.5) * 0.09, snow });
         if (Math.abs(uu) < course.shape.bound + 6) course.obstacles.push({ x, z: -dd, r: 0.16 + h * 0.012, top: y + h * 0.9, kind: 'tree' });
       } else if (roll > 1 - s.rocks(uu, dd) && clearOf(course, uu, dd, 3)) {
-        const x = course.centre(dd) + uu, y = course.height(x, -dd), size2 = 0.7 + size * size * 2.6;
+        const x = course.centre(dd) + uu, y = course.height(x, -dd), size2 = (0.7 + size * size * 2.6) * (s.rockScale ?? 1);
         park.rocks.push({ x, y, z: -dd, s: size2, rot: rot * Math.PI * 2, kind: Math.floor(kind * 4) });
         if (Math.abs(uu) < course.shape.bound + 6) course.obstacles.push({ x, z: -dd, r: size2 * 0.62, top: y + size2 * 0.55, kind: 'rock' });
       }
