@@ -103,6 +103,8 @@ export class Post {
     this.free();
     const o = { type: THREE.HalfFloatType, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, depthBuffer: false } as const;
     this.main = new THREE.WebGLRenderTarget(w, h, { type: THREE.HalfFloatType, samples: this.settings.samples, depthBuffer: true, depthTexture: new THREE.DepthTexture(w, h, THREE.UnsignedIntType) });
+    // Only the light shafts read depth back, and copying it costs a millisecond.
+    this.main.resolveDepthBuffer = this.settings.shafts;
     let bw = Math.max(8, Math.round(w * this.settings.bloomScale)), bh = Math.max(8, Math.round(h * this.settings.bloomScale));
     this.mask = new THREE.WebGLRenderTarget(Math.round(w / 4), Math.round(h / 4), o); this.shaft = new THREE.WebGLRenderTarget(Math.round(w / 4), Math.round(h / 4), o);
     for (let i = 0; i < 6 && bw > 6 && bh > 6; i++) {

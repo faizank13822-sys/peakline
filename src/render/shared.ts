@@ -80,7 +80,7 @@ export function patchThree(): void {
   const [head, tail] = C.lights_fragment_begin.split(from);
   C.lights_fragment_begin = head + from + tail
     .replace('RE_Direct( directLight, geometryPosition', `
-    #if ( UNROLLED_LOOP_INDEX == 0 ) && defined( USE_SHADOWMAP ) && ( NUM_DIR_LIGHT_SHADOWS > 1 )
+    #if ( UNROLLED_LOOP_INDEX == 0 ) && defined( USE_SHADOWMAP ) && ( NUM_DIR_LIGHT_SHADOWS > 1 ) && ! defined( PK_NO_RIDER )
       directLight.color *= receiveShadow ? getShadow( directionalShadowMap[ 1 ], directionalLightShadows[ 1 ].shadowMapSize, directionalLightShadows[ 1 ].shadowIntensity, directionalLightShadows[ 1 ].shadowBias, directionalLightShadows[ 1 ].shadowRadius, vDirectionalShadowCoord[ 1 ] ) : 1.0;
     #endif
     #ifdef USE_FOG

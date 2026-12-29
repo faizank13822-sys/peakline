@@ -59,7 +59,7 @@ function treeGeometry(s: Shape, detail: number): THREE.BufferGeometry {
 function treeMaterial(map: THREE.Texture, key: string, cut: number, far = false): THREE.MeshLambertMaterial {
   // Needles are matt, so they skip the shine calculations. With thousands of overlapping boughs that halves their cost.
   const m = new THREE.MeshLambertMaterial({ map, vertexColors: true, alphaTest: cut, side: THREE.DoubleSide });
-  m.defines = { PK_SUN_OUT: '' };
+  m.defines = { PK_SUN_OUT: '', PK_NO_RIDER: '' };
   hook(m, `tree-${key}`, (s) => {
     s.vertexShader = inject(s.vertexShader, 'begin_vertex', `
       #ifdef USE_INSTANCING
@@ -69,6 +69,8 @@ function treeMaterial(map: THREE.Texture, key: string, cut: number, far = false)
     s.vertexShader = inject(s.vertexShader, 'fog_pars_vertex', 'uniform float uTime;');
     s.fragmentShader = inject(s.fragmentShader, 'fog_pars_fragment', 'vec3 pkSunLit;');
     s.fragmentShader = s.fragmentShader.replace('#include <normal_fragment_begin>', THREE.ShaderChunk.normal_fragment_begin.replace('gl_FrontFacing ? 1.0 : - 1.0', '1.0'));
+    // One soft shadow sample is plenty on something this busy, and the rider never shades a tree.
+    s.fragmentShader = s.fragmentShader.replace('#include <shadowmap_pars_fragment>', THREE.ShaderChunk.shadowmap_pars_fragment.replace(/shadow = \(\s*texture\([\s\S]*?\) \* 0\.2;/, 'shadow = texture( shadowMap, vec3( shadowCoord.xy + vogelDiskSample( 1, 5, phi ) * radius, shadowCoord.z ) );'));
     s.fragmentShader = inject(s.fragmentShader, 'lights_fragment_end', `
       { vec3 L = normalize((viewMatrix * vec4(uSunDir, 0.0)).xyz), V = normalize(vViewPosition);
         // Low sun shines through the needles and rims the snow on them.
