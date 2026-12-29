@@ -58,7 +58,7 @@ export class Sky {
       },
     }));
     this.mesh.frustumCulled = false;
-    this.mesh.renderOrder = -10;
+    this.mesh.renderOrder = 100; // Last, behind everything solid, so only the sky you can see is painted.
   }
   set(l: Light, renderer: THREE.WebGLRenderer): void {
     const u = this.mesh.material.uniforms;

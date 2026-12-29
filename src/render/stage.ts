@@ -47,7 +47,7 @@ export class Stage {
     this.scene.add(this.sky.mesh, this.sun, this.sun.target, this.follow, this.follow.target, this.fill, this.actors);
     this.sun.castShadow = this.follow.castShadow = true;
     this.follow.intensity = 1; this.follow.color.set(0, 0, 0);
-    for (let i = 0; i < 4; i++) { const l = new THREE.PointLight('#ffb366', 0, 26, 1.7); this.lamps.push(l); this.scene.add(l); }
+    this.renderer.debug.checkShaderErrors = import.meta.env.MODE !== 'production';
   }
 
   setQuality(q: Quality, scale = 1): void {
@@ -73,6 +73,10 @@ export class Stage {
     this.scene.environment = this.envMap; this.scene.environmentIntensity = l.fill;
     this.sun.color.set(l.sun); this.sun.intensity = l.sunPower;
     this.fill.color.set(l.skyFill); this.fill.groundColor.set(l.groundFill); this.fill.intensity = l.fill * 1.1;
+    // Every real lamp is paid for by every pixel, so parks in daylight have none.
+    const lit = def.scenery.lamps || def.scenery.village ? k.lamps : 0;
+    while (this.lamps.length > lit) { const p = this.lamps.pop()!; this.scene.remove(p); p.dispose(); }
+    while (this.lamps.length < lit) { const p = new THREE.PointLight('#ffb366', 0, 26, 1.7); this.lamps.push(p); this.scene.add(p); }
     const w = this.world = new THREE.Group();
     const land = buildTerrain(park); w.add(land.group); this.run = land.run;
     this.rocks = new Rocks(park, QUALITY[this.quality].treeNear * 0.8); w.add(this.rocks.group);
@@ -86,6 +90,20 @@ export class Stage {
     const c = s.camera; c.left = c.bottom = -3.4; c.right = c.top = 3.4; c.near = 1; c.far = 700; c.updateProjectionMatrix();
     s.map?.dispose(); s.map = null;
     this.forest.update(this.camera.position, this.dir.set(0, 0, -1), true);
+  }
+
+  /** Match the drawing size to the window. */
+  private fit(): void {
+    const w = Math.max(2, Math.round(this.canvas.clientWidth * this.ratio())), h = Math.max(2, Math.round(this.canvas.clientHeight * this.ratio()));
+    if (this.canvas.width !== w || this.canvas.height !== h) this.renderer.setSize(w, h, false);
+    this.post.resize(w, h); this.camera.aspect = w / h; this.camera.updateProjectionMatrix();
+  }
+  /** Let the graphics driver prepare every shader at once while the loading screen is up. */
+  async warm(): Promise<void> {
+    const r = this.renderer; this.fit(); if (!r.extensions.has('KHR_parallel_shader_compile')) return;
+    r.setRenderTarget(this.post.main);
+    try { await r.compileAsync(this.scene, this.camera); } catch { /* they will be prepared on first use instead */ }
+    r.setRenderTarget(null);
   }
 
   /** One long, thin shadow map covers the entire run, drawn once. Nothing shimmers because nothing moves. */
@@ -128,10 +146,7 @@ export class Stage {
   render(dt: number, focus: THREE.Vector3): void {
     const r = this.renderer, L = this.layers;
     U.uTime.value += dt;
-    const w = Math.max(2, Math.round(this.canvas.clientWidth * this.ratio())), h = Math.max(2, Math.round(this.canvas.clientHeight * this.ratio()));
-    if (this.canvas.width !== w || this.canvas.height !== h) r.setSize(w, h, false);
-    this.post.resize(w, h);
-    this.camera.aspect = w / h; this.camera.updateProjectionMatrix(); this.camera.updateMatrixWorld();
+    this.fit(); this.camera.updateMatrixWorld();
     this.camera.getWorldDirection(this.dir);
     this.forest?.update(this.camera.position, this.dir); this.rocks?.update(this.camera.position); if (this.run) thinRun(this.run, this.camera.position);
     this.props?.update(dt, this.camera, this.lamps, focus);

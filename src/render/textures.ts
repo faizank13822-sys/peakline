@@ -18,7 +18,7 @@ export function asTexture(c: HTMLCanvasElement, color: boolean, wrap = true): TH
   const t = new THREE.CanvasTexture(c);
   if (color) t.colorSpace = THREE.SRGBColorSpace;
   if (wrap) t.wrapS = t.wrapT = THREE.RepeatWrapping;
-  t.anisotropy = 8;
+  t.anisotropy = 4;
   return t;
 }
 
@@ -62,10 +62,15 @@ export function normalFromHeight(h: Float32Array, size: number, strength: number
   const t = new THREE.DataTexture(d, size, size);
   t.wrapS = t.wrapT = THREE.RepeatWrapping;
   t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter;
-  t.generateMipmaps = true; t.anisotropy = 12; t.needsUpdate = true;
+  t.generateMipmaps = true; t.anisotropy = 6; t.needsUpdate = true;
   return t;
 }
 
+/** Soft cloudy noise, sixteen lumps to a tile. Reading it is far cheaper than working it out per pixel. */
+export const noiseMap = () => once('noise', () => {
+  const n = 512, f = tileFbm(n, 16, 4, 91), d = new Uint8Array(n * n); for (let i = 0; i < d.length; i++) d[i] = f[i] * 255;
+  const t = new THREE.DataTexture(d, n, n, THREE.RedFormat); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = true; t.needsUpdate = true; return t;
+});
 /** Wind ripples and soft lumps. One tile is 6 m. */
 export const powderMap = () => once('powder', () => {
   const n = 512, a = tileFbm(n, 5, 5, 3), b = tileFbm(n, 9, 3, 9), h = new Float32Array(n * n);

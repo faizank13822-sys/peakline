@@ -397,14 +397,14 @@ export class Props {
 
   update(dt: number, cam: THREE.PerspectiveCamera, lights: THREE.PointLight[], focus: THREE.Vector3): void {
     this.t += dt; this.poolT -= dt;
-    if (this.poolT <= 0) {
-      // Real lights are expensive, so the four lamps nearest the rider get them.
+    if (this.poolT <= 0 && lights.length) {
+      // Real lights are expensive, so only the few lamps nearest the rider get them.
       this.poolT = 0.12;
-      const near = this.lamps.map((l) => ({ l, d: l.p.distanceToSquared(focus) + (l.p.z > focus.z + 4 ? 90 : 0) })).sort((a, b) => a.d - b.d).slice(0, 4).filter((q) => q.d < 3600).map((q) => q.l);
-      for (let i = 0; i < 4; i++) if (this.pool[i] && !near.includes(this.pool[i]!)) this.pool[i] = null;
-      for (const l of near) if (!this.pool.includes(l)) { const i = this.pool.indexOf(null); if (i >= 0) { this.pool[i] = l; lights[i].position.copy(l.p).y -= 0.25; lights[i].color.copy(l.color); lights[i].intensity = 0; } }
+      const near = this.lamps.map((l) => ({ l, d: l.p.distanceToSquared(focus) + (l.p.z > focus.z + 4 ? 90 : 0) })).sort((a, b) => a.d - b.d).slice(0, lights.length).filter((q) => q.d < 3600).map((q) => q.l);
+      for (let i = 0; i < lights.length; i++) if (this.pool[i] && !near.includes(this.pool[i]!)) this.pool[i] = null;
+      for (const l of near) if (!this.pool.includes(l)) { const i = this.pool.indexOf(null); if (i >= 0 && i < lights.length) { this.pool[i] = l; lights[i].position.copy(l.p).y -= 0.25; lights[i].color.copy(l.color); lights[i].intensity = 0; } }
     }
-    for (let i = 0; i < 4; i++) { const l = this.pool[i], want = l ? l.power * 5.5 : 0; lights[i].intensity += (want - lights[i].intensity) * Math.min(1, dt * 6); lights[i].distance = 26; }
+    for (let i = 0; i < lights.length; i++) { const l = this.pool[i], want = l ? l.power * 5.5 : 0; lights[i].intensity += (want - lights[i].intensity) * Math.min(1, dt * 6); lights[i].distance = 26; }
     for (const m of this.movers) m(dt, this.t);
     for (const x of this.closeUps) x.g.visible = x.at.distanceTo(cam.position) < x.r + this.q.trim;
     for (const m of this.sized) m.uniforms.uScale.value = cam.projectionMatrix.elements[5] * 0.5 * 720;

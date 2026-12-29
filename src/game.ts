@@ -93,7 +93,7 @@ export class Game {
     await new Promise<void>((r) => { if (this.stepMode) r(); else requestAnimationFrame(() => setTimeout(r, 30)); });
     const p = buildPark(def), k = QUALITY[this.quality()]; this.park = p; this.loadedQ = this.quality();
     this.stage.actors.remove(this.spray.mesh); this.spray.mesh.geometry.dispose(); (this.spray.mesh.material as THREE.Material).dispose(); this.spray = new Spray(k.particles); this.stage.actors.add(this.spray.mesh);
-    this.stage.setPark(p); this.tracks.clear(); this.hud.course(p.course); this.loader.classList.remove('on');
+    this.stage.setPark(p); this.tracks.clear(); this.hud.course(p.course); await this.stage.warm(); this.loader.classList.remove('on');
   }
   private loadedQ = '';
   private options(): SimOptions {

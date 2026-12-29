@@ -4,21 +4,21 @@ import type { Park } from '../parks/builder';
 import { clamp, fbm, hash2, lerp, noise2, smooth } from '../sim/math';
 import type { Course, Form } from '../sim/surface';
 import { hook, inject, NOISE_GLSL, U } from './shared';
-import { corduroyMap, grainMap, iceMap, powderMap, rockColor, rockNormal } from './textures';
+import { corduroyMap, grainMap, iceMap, noiseMap, powderMap, rockColor, rockNormal } from './textures';
 
 /** The snow surface shader: corduroy, ripples, scraped ice, light passing through, and sparkle. */
-export function snowMaterial(): THREE.MeshStandardMaterial {
+export function snowMaterial(rocky = false): THREE.MeshStandardMaterial {
   const m = new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 0.8, metalness: 0, envMapIntensity: 0.55 });
-  m.defines = { PK_SUN_OUT: '' };
+  m.defines = { PK_SUN_OUT: '' }; if (rocky) m.defines.PK_ROCKY = '';
   hook(m, 'snow', (s) => {
-    Object.assign(s.uniforms, { uCord: { value: corduroyMap() }, uPow: { value: powderMap() }, uIceMap: { value: iceMap() }, uGrain: { value: grainMap() }, uRockC: { value: rockColor() }, uRockN: { value: rockNormal() } });
+    Object.assign(s.uniforms, { uCord: { value: corduroyMap() }, uPow: { value: powderMap() }, uIceMap: { value: iceMap() }, uGrain: { value: grainMap() }, uNoise: { value: noiseMap() }, uRockC: { value: rockColor() }, uRockN: { value: rockNormal() } });
     s.vertexShader = inject(s.vertexShader, 'fog_pars_vertex', 'attribute vec3 aSnow; attribute vec2 aTrail; varying vec3 vSnow; varying vec2 vTrail;');
     s.vertexShader = inject(s.vertexShader, 'fog_vertex', 'vSnow = aSnow; vTrail = aTrail;');
     s.fragmentShader = inject(s.fragmentShader, 'fog_pars_fragment', /* glsl */ `
       varying vec3 vSnow; varying vec2 vTrail;
-      uniform sampler2D uCord, uPow, uIceMap, uGrain, uRockC, uRockN;
+      uniform sampler2D uCord, uPow, uIceMap, uGrain, uNoise, uRockC, uRockN;
       uniform float uDetail, uSparkle, uRocky; uniform vec3 uSnowLift;
-      vec3 pkSunLit; float pkBareRock; vec4 pkCord, pkPow, pkPow2, pkIce; vec3 pkMix; float pkDist, pkSeam; vec3 pkFlatN;
+      vec3 pkSunLit; vec3 pkSky = vec3(0.0); float pkBareRock; vec4 pkCord, pkPow, pkPow2, pkIce; vec3 pkMix; float pkDist, pkSeam; vec3 pkFlatN;
       ${NOISE_GLSL}
       float pkGlint(vec2 p, float cell, vec3 h){
         vec4 g = texture2D(uGrain, p / (256.0 * cell));
@@ -36,7 +36,7 @@ export function snowMaterial(): THREE.MeshStandardMaterial {
       pkPow = texture2D(uPow, P / 6.0);
       pkPow2 = texture2D(uPow, P.yx / 27.0 + 0.37);
       pkIce = texture2D(uIceMap, P / 5.0);
-      float broad = pkFbm(P * 0.045) - 0.47, patchy = pkFbm(P * 0.31 + 4.0);
+      float broad = texture2D(uNoise, P * 0.0028).r - 0.47, patchy = texture2D(uNoise, P * 0.0194 + 0.25).r;
       float chop = smoothstep(0.42, 0.72, patchy + broad) * vSnow.x * 0.75;
       pkMix = vec3(vSnow.x * (1.0 - chop), vSnow.y + chop, vSnow.z * smoothstep(0.1, 0.6, vSnow.z * 0.9 + patchy - 0.42));
       pkMix.xy *= 1.0 - pkMix.z;
@@ -44,11 +44,14 @@ export function snowMaterial(): THREE.MeshStandardMaterial {
       snowC *= 0.955 + 0.1 * broad + 0.07 * (pkPow.a - 0.45) * pkMix.y + 0.10 * (pkCord.a - 0.55) * pkMix.x;
       snowC = mix(snowC, vec3(0.50, 0.66, 0.74) * (0.85 + 0.35 * pkIce.a), pkMix.z * 0.8);
       // Wind strips the steepest faces down to rock.
+      pkBareRock = 0.0;
+      #ifdef PK_ROCKY
       { vec3 gx = normalize(cross(dFdx(vPkWorld), dFdy(vPkWorld))); float up = abs(gx.y);
         vec4 rk = texture2D(uRockN, vPkWorld.zy * 0.13 + vPkWorld.x * 0.07), rk2 = texture2D(uRockN, vPkWorld.yx * 0.034 + vPkWorld.z * 0.021);
         float face = up + (rk2.a - 0.4) * 0.34 + (rk.a - 0.4) * 0.2 + (patchy - 0.5) * 0.12;
         pkBareRock = uRocky * vSnow.y * (1.0 - smoothstep(0.700, 0.735, face)) * smoothstep(0.02, 0.12, 0.95 - up);
         snowC = mix(snowC, texture2D(uRockC, vPkWorld.zy * 0.13 + vPkWorld.x * 0.07).rgb * vec3(0.42, 0.45, 0.5) * (0.55 + 0.9 * rk.a), pkBareRock); }
+      #endif
       diffuseColor.rgb = snowC;`);
     s.fragmentShader = inject(s.fragmentShader, 'roughnessmap_fragment', /* glsl */ `
       roughnessFactor = pkMix.x * (0.60 + 0.22 * pkCord.a) + pkMix.y * (0.74 + 0.2 * pkPow.a) + pkMix.z * (0.16 + 0.3 * pkIce.a);
@@ -57,9 +60,17 @@ export function snowMaterial(): THREE.MeshStandardMaterial {
       pkFlatN = normal;
       vec2 dn = (pkCord.xy - 0.502) * 2.0 * pkMix.x * 0.85 + (pkPow.xy - 0.502) * 2.0 * (pkMix.y * 0.75 + pkMix.x * 0.16) + (pkPow2.xy - 0.502) * (0.55 * pkMix.y + 0.22 * pkMix.x) + (pkIce.xy - 0.502) * 1.3 * pkMix.z;
       dn.x += sign(laneU) * pkSeam * 0.35 * pkMix.x;
-      dn *= uDetail * 0.85; dn = mix(dn, (texture2D(uRockN, vPkWorld.zy * 0.13 + vPkWorld.x * 0.07).xy - 0.502) * 2.6, pkBareRock);
+      dn *= uDetail * 0.85;
+      #ifdef PK_ROCKY
+      dn = mix(dn, (texture2D(uRockN, vPkWorld.zy * 0.13 + vPkWorld.x * 0.07).xy - 0.502) * 2.6, pkBareRock);
+      #endif
       vec3 tu = (viewMatrix * vec4(1.0, 0.0, 0.0, 0.0)).xyz, td = (viewMatrix * vec4(0.0, 0.0, -1.0, 0.0)).xyz;
       normal = normalize(normal + tu * dn.x + td * dn.y);`);
+    // Rough snow sees the same soft sky from every angle, so only bare ice pays for a real reflection of it.
+    s.fragmentShader = s.fragmentShader.replace('#include <lights_fragment_maps>', THREE.ShaderChunk.lights_fragment_maps.replace('vec3 iblRadiance = getIBLRadiance( geometryViewDir, geometryNormal, material.roughness );', `
+      vec3 iblRadiance = iblIrradiance * RECIPROCAL_PI;
+      if ( pkMix.z > 0.02 ) iblRadiance = mix( iblRadiance, getIBLRadiance( geometryViewDir, geometryNormal, material.roughness ), smoothstep( 0.02, 0.3, pkMix.z ) );`)
+      .replace('irradiance += getIBLIrradiance( geometryNormal );', 'pkSky = getIBLIrradiance( geometryNormal ); irradiance += pkSky;').replace('iblIrradiance * RECIPROCAL_PI', 'pkSky * RECIPROCAL_PI'));
     s.fragmentShader = inject(s.fragmentShader, 'lights_fragment_end', /* glsl */ `
       {
         vec3 L = normalize((viewMatrix * vec4(uSunDir, 0.0)).xyz), V = normalize(vViewPosition);
@@ -368,7 +379,7 @@ function mountains(park: Park): THREE.Mesh {
       .replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\nreflectedLight.directDiffuse *= vLit; reflectedLight.directSpecular *= vLit;');
   });
   const mesh = new THREE.Mesh(g, m);
-  mesh.frustumCulled = false; mesh.receiveShadow = false; mesh.castShadow = false;
+  mesh.frustumCulled = false; mesh.receiveShadow = false; mesh.castShadow = false; mesh.renderOrder = 60;
   return mesh;
 }
 
@@ -407,7 +418,7 @@ function cloudSea(park: Park): THREE.Mesh {
       }`,
   });
   const mesh = new THREE.Mesh(g, m);
-  mesh.position.set(0, level, -c.length / 2);
+  mesh.position.set(0, level, -c.length / 2); mesh.renderOrder = 80; // After the land, so hidden cloud costs nothing.
   mesh.frustumCulled = false;
   return mesh;
 }
@@ -421,8 +432,9 @@ export function buildTerrain(park: Park): TerrainParts {
   U.uRocky.value = park.def.shape.powderAll ? 1 : 0;
   const group = new THREE.Group(), run = new THREE.Group(), c = park.course;
   group.add(run);
-  runMeshes(park, snowMaterial(), run);
-  const twoSided = snowMaterial(); twoSided.side = THREE.DoubleSide;
+  const rocky = !!park.def.shape.powderAll;
+  runMeshes(park, snowMaterial(rocky), run);
+  const twoSided = snowMaterial(rocky); twoSided.side = THREE.DoubleSide;
   const rock = new THREE.MeshStandardMaterial({ map: rockColor(), normalMap: rockNormal(), normalScale: new THREE.Vector2(1.6, 1.6), roughness: 0.93 });
   for (const f of c.forms) {
     if (f.style === 'roof') continue;
