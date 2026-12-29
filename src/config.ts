@@ -89,9 +89,9 @@ export type KickerSize = keyof typeof KICKERS;
 export type Quality = 'low' | 'medium' | 'high';
 export const QUALITY: Record<Quality, {
   pixelRatio: number; shadow: number; staticShadow: number; reflection: number; bloom: number; shafts: boolean;
-  trees: number; treeNear: number; particles: number; snowfall: number; msaa: number; detail: number;
+  trees: number; treeNear: number; particles: number; snowfall: number; msaa: number; detail: number; trim: number;
 }> = {
-  low: { pixelRatio: 1, shadow: 512, staticShadow: 2048, reflection: 0.25, bloom: 0.25, shafts: false, trees: 0.55, treeNear: 45, particles: 350, snowfall: 900, msaa: 0, detail: 0 },
-  medium: { pixelRatio: 1.25, shadow: 1024, staticShadow: 4096, reflection: 0.5, bloom: 0.5, shafts: true, trees: 0.85, treeNear: 80, particles: 900, snowfall: 2200, msaa: 4, detail: 1 },
-  high: { pixelRatio: 2, shadow: 2048, staticShadow: 8192, reflection: 0.5, bloom: 0.5, shafts: true, trees: 1, treeNear: 130, particles: 1600, snowfall: 4500, msaa: 4, detail: 1 },
+  low: { pixelRatio: 1, shadow: 512, staticShadow: 2048, reflection: 0.25, bloom: 0.25, shafts: false, trees: 0.55, treeNear: 45, particles: 350, snowfall: 900, msaa: 0, detail: 0, trim: 70 },
+  medium: { pixelRatio: 1.25, shadow: 1024, staticShadow: 4096, reflection: 0.5, bloom: 0.5, shafts: true, trees: 0.85, treeNear: 80, particles: 900, snowfall: 2200, msaa: 4, detail: 1, trim: 120 },
+  high: { pixelRatio: 2, shadow: 2048, staticShadow: 8192, reflection: 0.5, bloom: 0.5, shafts: true, trees: 1, treeNear: 130, particles: 1600, snowfall: 4500, msaa: 4, detail: 1, trim: 170 },
 };

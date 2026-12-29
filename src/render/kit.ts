@@ -14,6 +14,8 @@ export const G = {
   cyl: () => once('cyl', () => new THREE.CylinderGeometry(0.5, 0.5, 1, 12)),
   thin: () => once('thin', () => new THREE.CylinderGeometry(0.5, 0.5, 1, 6)),
   cone: () => once('cone', () => new THREE.CylinderGeometry(0.2, 0.5, 1, 12)),
+  /** Icicles and other tiny points. */
+  spike: () => once('spike', () => new THREE.CylinderGeometry(0.12, 0.5, 1, 5, 1, true)),
   ball: () => once('ball', () => new THREE.SphereGeometry(0.5, 14, 10)),
   /** Gable end, 1 wide and 1 tall, 1 deep. */
   gable: () => once('gable', () => { const s = new THREE.Shape([new THREE.Vector2(-0.5, 0), new THREE.Vector2(0.5, 0), new THREE.Vector2(0, 1)]); return new THREE.ExtrudeGeometry(s, { depth: 1, bevelEnabled: false }).translate(0, 0, -0.5); }),
@@ -57,6 +59,8 @@ export function materials(): Record<MatName, THREE.Material> {
 const M = new THREE.Matrix4(), P = new THREE.Vector3(), S = new THREE.Vector3(), Q = new THREE.Quaternion(), E = new THREE.Euler();
 export class Kit {
   private parts = new Map<MatName, THREE.BufferGeometry[]>();
+  /** While this is on, parts go into a second set that is only drawn up close. */
+  small = false; private trim = new Map<MatName, THREE.BufferGeometry[]>();
   readonly base = new THREE.Matrix4();
   at(x: number, y: number, z: number, yaw = 0): this { this.base.makeRotationY(yaw).setPosition(x, y, z); return this; }
   frame(m: THREE.Matrix4): this { this.base.copy(m); return this; }
@@ -72,7 +76,7 @@ export class Kit {
     }
     M.compose(P.set(x, y, z), Q.setFromEuler(E.set(rx, ry, rz)), S.set(sx, sy, sz)).premultiply(this.base);
     c = c.applyMatrix4(M);
-    let list = this.parts.get(mat); if (!list) this.parts.set(mat, list = []);
+    const into = this.small ? this.trim : this.parts; let list = into.get(mat); if (!list) into.set(mat, list = []);
     list.push(c);
     return this;
   }
@@ -82,15 +86,15 @@ export class Kit {
     const d = new THREE.Vector3(b.x - a.x, b.y - a.y, b.z - a.z), l = d.length(); Q.setFromUnitVectors(new THREE.Vector3(0, 1, 0), d.normalize()); E.setFromQuaternion(Q);
     return this.put(round ? G.thin() : G.box(), m, r * 2, l, r * 2, (a.x + b.x) / 2, (a.y + b.y) / 2, (a.z + b.z) / 2, E.x, E.y, E.z);
   }
-  geometries(): [MatName, THREE.BufferGeometry][] {
+  geometries(from = this.parts): [MatName, THREE.BufferGeometry][] {
     const out: [MatName, THREE.BufferGeometry][] = [];
-    for (const [m, list] of this.parts) { const g = mergeGeometries(list, false); if (g) out.push([m, g]); for (const q of list) q.dispose(); }
-    this.parts.clear();
+    for (const [m, list] of from) { const g = mergeGeometries(list, false); if (g) out.push([m, g]); for (const q of list) q.dispose(); }
+    from.clear();
     return out;
   }
-  build(into: THREE.Object3D): THREE.Group {
+  build(into: THREE.Object3D, trim = false): THREE.Group {
     const g = new THREE.Group(), m = materials();
-    for (const [n, q] of this.geometries()) { const mesh = new THREE.Mesh(q, m[n]); mesh.castShadow = n !== 'window' && n !== 'lamp'; mesh.receiveShadow = true; g.add(mesh); }
+    for (const [n, q] of this.geometries(trim ? this.trim : this.parts)) { const mesh = new THREE.Mesh(q, m[n]); mesh.castShadow = n !== 'window' && n !== 'lamp'; mesh.receiveShadow = true; g.add(mesh); }
     into.add(g);
     return g;
   }
@@ -100,4 +104,15 @@ export class Kit {
     const m = materials();
     for (const [n, q] of this.geometries()) { const im = new THREE.InstancedMesh(q, m[n], at.length); at.forEach((t, i) => im.setMatrixAt(i, t)); im.castShadow = n !== 'window' && n !== 'lamp'; im.receiveShadow = true; im.computeBoundingSphere(); im.frustumCulled = cull; into.add(im); }
   }
+}
+
+/** Merge every mesh in a group that shares a material, so dozens of small pieces cost one draw each. */
+export function fuse(g: THREE.Group): void {
+  const by = new Map<THREE.Material, THREE.BufferGeometry[]>();
+  for (const o of [...g.children]) {
+    if (!(o instanceof THREE.Mesh) || Array.isArray(o.material)) continue;
+    o.updateMatrix(); const q = (o.geometry.index ? o.geometry.toNonIndexed() : o.geometry.clone()).applyMatrix4(o.matrix); for (const k of Object.keys(q.attributes)) if (!['position', 'normal', 'uv'].includes(k)) q.deleteAttribute(k); q.clearGroups();
+    const l = by.get(o.material as THREE.Material) ?? []; l.push(q); by.set(o.material as THREE.Material, l); o.geometry.dispose(); g.remove(o);
+  }
+  for (const [m, list] of by) { const q = mergeGeometries(list, false); for (const x of list) x.dispose(); if (!q) continue; const mesh = new THREE.Mesh(q, m); mesh.castShadow = mesh.receiveShadow = true; g.add(mesh); }
 }

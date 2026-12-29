@@ -39,7 +39,9 @@ export class Screens {
     const signs = MAP_RUNS.map((r) => {
       const p = PARKS.find((q) => q.id === r.id); if (!p) return null;
       const [x, y] = project(...r.sign), m = d.medals[p.id] ?? 0;
-      const b = h('button', { class: `sign ${r.shape} m${m}`, type: 'button', style: `left:${x / MAP_W * 100}%;top:${y / MAP_H * 100}%`, 'aria-label': `${p.name}, ${p.kind}. ${MEDAL[m]}`, 'data-park': p.id, onfocus: () => choose(p.id), onmouseenter: () => b.focus(), onclick: () => { this.g.audio.ui('ok'); this.g.play(p.id, this.mode); } }, h('i', {}, h('b', { class: 'num' }, String(p.order))), h('span', {}, p.name));
+      // On a touch screen the first tap shows the park and the second one rides it.
+      let first = false;
+      const b = h('button', { class: `sign ${r.shape} m${m}`, type: 'button', style: `left:${x / MAP_W * 100}%;top:${y / MAP_H * 100}%`, 'aria-label': `${p.name}, ${p.kind}. ${MEDAL[m]}`, 'data-park': p.id, onfocus: () => choose(p.id), onmouseenter: () => b.focus(), onpointerdown: (e: PointerEvent) => { first = e.pointerType === 'touch' && this.pick !== p.id; }, onclick: () => { this.g.audio.ui('ok'); if (first) { first = false; choose(p.id); return; } this.g.play(p.id, this.mode); } }, h('i', {}, h('b', { class: 'num' }, String(p.order))), h('span', {}, p.name));
       board.append(b); return b;
     });
     const choose = (id: string) => { this.pick = id; for (const s of signs) s?.classList.toggle('on', s.dataset.park === id); this.card(card, PARKS.find((p) => p.id === id)!); };

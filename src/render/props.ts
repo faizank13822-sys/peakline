@@ -4,7 +4,7 @@ import { TITLE, type QUALITY } from '../config';
 import type { At, Park } from '../parks/builder';
 import { hash2, rng } from '../sim/math';
 import type { Course, Form, Rail } from '../sim/surface';
-import { G, Kit, materials } from './kit';
+import { fuse, G, Kit, materials } from './kit';
 import { Mirror } from './mirror';
 import { hook, inject, NOISE_GLSL, U } from './shared';
 import { asTexture, canvas, metalRough, puffMap, softDot } from './textures';
@@ -25,6 +25,8 @@ export class Props {
   private c: Course;
   private poolT = 0;
   hideInMirror: THREE.Object3D[] = [];
+  /** Shutters, icicles and railings: left out beyond the distance where they are a pixel or two. */
+  private trim = new THREE.Group(); private closeUps: { g: THREE.Group; whole: THREE.Group; at: THREE.Vector3; r: number }[] = [];
 
   constructor(readonly park: Park, readonly q: (typeof QUALITY)['low']) {
     this.c = park.course;
@@ -74,7 +76,7 @@ export class Props {
         else if (r.look === 'rail') { const gy = this.c.height(x, z) - 0.25; k.at(0, 0, 0).bar('dark', { x, y: y - 0.05, z }, { x, y: gy, z }, 0.032); k.box('dark', 0.34, 0.03, 0.2, x, gy + 0.27, z); }
       }
     });
-    k.build(g); this.group.add(g);
+    fuse(g); k.build(g); this.group.add(g);
   }
   private boxRail(r: Rail, g: THREE.Group, steel: THREE.Material, color: string): void {
     const top = new THREE.MeshStandardMaterial({ color, roughness: 0.42, roughnessMap: metalRough() });
@@ -287,12 +289,14 @@ export class Props {
       const w = 8 + r() * 5, dep = 8 + r() * 4, floors = 2 + Math.floor(r() * 2.2), gap = 1.4 + r() * 3.4, dd = d + w / 2, u = s * (c.shape.half(dd) + 1.6 + dep / 2 + r() * 0.8);
       const p = this.on(s * (c.shape.half(dd) + 0.8), dd); const x = c.centre(dd) + u;
       this.house(kit, x, p.y, -dd, s > 0 ? Math.PI / 2 : -Math.PI / 2, w, dep, floors, r);
-      if (++count % 6 === 0) { kits.push(kit); kit = new Kit(); }
+      if (++count % 9 === 0) { kits.push(kit); kit = new Kit(); }
       // A second row steps up the hillside behind.
       if (r() < 0.75) { const u2 = u + s * (dep + 6 + r() * 5); this.house(kit, c.centre(dd) + u2, c.nominal(u2, dd) - 0.6, -dd, s > 0 ? Math.PI / 2 : -Math.PI / 2, w * 0.95, 8, 2 + Math.floor(r() * 2), r); }
       d += w + gap;
     }
-    kits.push(kit); for (const k of kits) k.build(this.dressing);
+    kits.push(kit);
+    for (const k of kits) { const whole = k.build(this.dressing), g = k.build(this.trim, true), box = new THREE.Box3().setFromObject(g); this.closeUps.push({ g, whole, at: box.getCenter(new V()), r: box.getSize(new V()).length() / 2 }); }
+    this.dressing.add(this.trim); this.hideInMirror.push(this.trim);
     for (const f of c.forms) if (f.style === 'roof') this.roofForm(f);
     // Lantern strings from eave to eave.
     const wire = new Kit().at(0, 0, 0), lan: THREE.Matrix4[] = [];
@@ -308,7 +312,7 @@ export class Props {
     const im = new THREE.InstancedMesh(lg, lm, lan.length); lan.forEach((m, i) => { im.setMatrixAt(i, m); im.setColorAt(i, new THREE.Color(cols[Math.floor(hash2(i, 4, 1) * 4)])); }); im.frustumCulled = false; this.dressing.add(im);
     // Warm pools of light under each string.
     this.glowPools(street.map(({ p }) => ({ x: p.x, z: p.z, w: 13, l: 11, color: new THREE.Color('#ffae5c').multiplyScalar(0.8) })));
-    for (const ice of c.ice) if (ice.d1 - ice.d0 > 30) this.mirrors.push(new Mirror(c, { ...ice, amount: 1.25, tint: '#26343c', cover: 0.42 }, false));
+    for (const ice of c.ice) if (ice.d1 - ice.d0 > 30) this.mirrors.push(new Mirror(c, { ...ice, amount: 1.25, tint: '#26343c', cover: 0.36 }, false));
     for (const x of this.mirrors) this.group.add(x.mesh);
   }
   private house(k: Kit, x: number, y: number, z: number, yaw: number, w: number, dep: number, floors: number, r: () => number): void {
@@ -324,19 +328,22 @@ export class Props {
       k.box('darkwood', l, 0.26, 0.09, cx, cy - 0.05, front - 0.76, 0, 0, -s * a);
     }
     // Icicles, chimney, dormant smoke.
-    for (let i = 0; i < 9; i++) { const s = r() < 0.5 ? -1 : 1, li = 0.2 + r() * 0.5; k.put(G.cone(), 'snow', 0.07, li, 0.07, s * (w / 2 + 0.55), h - 0.42 - li / 2, (r() - 0.5) * dep, Math.PI); }
+    k.small = true; for (let i = 0; i < 9; i++) { const s = r() < 0.5 ? -1 : 1, li = 0.2 + r() * 0.5; k.put(G.spike(), 'snow', 0.07, li, 0.07, s * (w / 2 + 0.55), h - 0.42 - li / 2, (r() - 0.5) * dep, Math.PI); }
+    k.small = false;
     k.box('stone', 0.7, 2.1, 0.7, w * 0.2, h + roof * 0.62, dep * 0.16).put(G.soft(), 'snow', 0.86, 0.26, 0.86, w * 0.2, h + roof * 0.62 + 1.12, dep * 0.16);
     const cols = Math.max(2, Math.floor(w / 2.7));
     for (let f = 0; f < floors; f++) for (let i = 0; i < cols; i++) {
       const wx = (i + 0.5) / cols * w - w / 2, wy = base + f * fh + 1.5;
       if (f === 0 && i === 0) { k.box('darkwood', 1.15, 2.2, 0.12, wx, base + 1.05, front - 0.05).box('window', 0.5, 0.5, 0.03, wx, base + 1.65, front - 0.13).box('stone', 1.6, 0.3, 0.8, wx, base - 0.1, front - 0.4); continue; }
-      const lit = r() < 0.62; k.box(lit ? 'window' : 'unlit', 1.02, 1.22, 0.05, wx, wy, front - 0.03).box('darkwood', 1.28, 0.1, 0.16, wx, wy - 0.67, front - 0.07).box('snow', 1.2, 0.09, 0.15, wx, wy - 0.59, front - 0.08);
+      const lit = r() < 0.62; k.box(lit ? 'window' : 'unlit', 1.02, 1.22, 0.05, wx, wy, front - 0.03); k.small = true; k.box('darkwood', 1.28, 0.1, 0.16, wx, wy - 0.67, front - 0.07).box('snow', 1.2, 0.09, 0.15, wx, wy - 0.59, front - 0.08);
       for (const s of [-1, 1]) k.box(r() < 0.5 ? 'red' : 'darkwood', 0.36, 1.26, 0.06, wx + s * 0.73, wy, front - 0.05);
+      k.small = false;
       if (f < 2) for (const side of [-1, 1]) if (i < 2 && r() < 0.6) k.box(r() < 0.5 ? 'window' : 'unlit', 0.05, 1.1, 0.9, side * (w / 2 + 0.03), wy, (i - 0.5) * dep * 0.45);
     }
     if (floors > 1 && r() < 0.55) {
       const by = base + fh * (floors - 1) + 0.1; k.box('darkwood', w * 0.92, 0.14, 1.15, 0, by, front - 0.62).box('snow', w * 0.9, 0.08, 1.1, 0, by + 0.1, front - 0.62).box('darkwood', w * 0.92, 0.09, 0.08, 0, by + 0.98, front - 1.16);
-      for (let i = 0; i <= Math.floor(w * 2.4); i++) k.box('darkwood', 0.05, 0.9, 0.04, -w * 0.46 + i / Math.floor(w * 2.4) * w * 0.92, by + 0.5, front - 1.16);
+      k.small = true; for (let i = 0; i <= Math.floor(w * 2.4); i++) k.box('darkwood', 0.05, 0.9, 0.04, -w * 0.46 + i / Math.floor(w * 2.4) * w * 0.92, by + 0.5, front - 1.16);
+      k.small = false;
     }
     k.box('window', 0.8, 0.8, 0.04, 0, h + roof * 0.36, front + 0.0 - 0.02);
   }
@@ -399,9 +406,15 @@ export class Props {
     }
     for (let i = 0; i < 4; i++) { const l = this.pool[i], want = l ? l.power * 5.5 : 0; lights[i].intensity += (want - lights[i].intensity) * Math.min(1, dt * 6); lights[i].distance = 26; }
     for (const m of this.movers) m(dt, this.t);
+    for (const x of this.closeUps) x.g.visible = x.at.distanceTo(cam.position) < x.r + this.q.trim;
     for (const m of this.sized) m.uniforms.uScale.value = cam.projectionMatrix.elements[5] * 0.5 * 720;
   }
-  reflect(r: THREE.WebGLRenderer, s: THREE.Scene, c: THREE.PerspectiveCamera, k: number): void { for (const m of this.mirrors) m.render(r, s, c, k, [...this.hideInMirror, this.air]); }
+  reflect(r: THREE.WebGLRenderer, s: THREE.Scene, c: THREE.PerspectiveCamera, k: number): void {
+    if (!this.mirrors.length) return;
+    // Ice only shows the nearest houses clearly, so the far ones sit out the second view.
+    const far = this.closeUps.filter((x) => x.at.distanceTo(c.position) > x.r + 170).map((x) => x.whole);
+    for (const m of this.mirrors) m.render(r, s, c, k, [...this.hideInMirror, ...far, this.air]);
+  }
   mirrorsOff(): void { for (const m of this.mirrors) m.off(); }
   dispose(): void { for (const m of this.mirrors) m.dispose(); }
 }

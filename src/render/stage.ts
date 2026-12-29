@@ -2,12 +2,12 @@
 import * as THREE from 'three';
 import { QUALITY, type Quality } from '../config';
 import type { Park } from '../parks/builder';
-import { buildRocks, Forest } from './forest';
+import { Forest, Rocks } from './forest';
 import { Post } from './post';
 import { Props } from './props';
 import { applyLight, patchThree, U } from './shared';
 import { Sky } from './sky';
-import { buildTerrain } from './terrain';
+import { buildTerrain, thinRun } from './terrain';
 
 export class Stage {
   readonly renderer: THREE.WebGLRenderer;
@@ -26,7 +26,7 @@ export class Stage {
   limits = { shafts: true, reflection: 1, bloom: 1, shadow: 1, ratio: 1 };
   private world: THREE.Group | null = null;
   private forest: Forest | null = null;
-  private rocks: THREE.Group | null = null;
+  private rocks: Rocks | null = null; private run: THREE.Group | null = null;
   private sun = new THREE.DirectionalLight('#fff', 1);
   private follow = new THREE.DirectionalLight('#fff', 1);
   private fill = new THREE.HemisphereLight('#fff', '#fff', 1);
@@ -74,11 +74,11 @@ export class Stage {
     this.sun.color.set(l.sun); this.sun.intensity = l.sunPower;
     this.fill.color.set(l.skyFill); this.fill.groundColor.set(l.groundFill); this.fill.intensity = l.fill * 1.1;
     const w = this.world = new THREE.Group();
-    const land = buildTerrain(park); w.add(land.group);
-    this.rocks = buildRocks(park); w.add(this.rocks);
+    const land = buildTerrain(park); w.add(land.group); this.run = land.run;
+    this.rocks = new Rocks(park, QUALITY[this.quality].treeNear * 0.8); w.add(this.rocks.group);
     this.forest = new Forest(park, this.renderer, k.trees, k.treeNear); w.add(this.forest.group, this.forest.casters);
     this.props = new Props(park, k); w.add(this.props.group);
-    this.props.hideInMirror = [land.run, this.actors];
+    this.props.hideInMirror.push(land.run, this.actors);
     this.scene.add(w);
     this.bakeShadow(park, k.staticShadow);
     const s = this.follow.shadow;
@@ -133,12 +133,12 @@ export class Stage {
     this.post.resize(w, h);
     this.camera.aspect = w / h; this.camera.updateProjectionMatrix(); this.camera.updateMatrixWorld();
     this.camera.getWorldDirection(this.dir);
-    this.forest?.update(this.camera.position, this.dir);
+    this.forest?.update(this.camera.position, this.dir); this.rocks?.update(this.camera.position); if (this.run) thinRun(this.run, this.camera.position);
     this.props?.update(dt, this.camera, this.lamps, focus);
 
     U.uDetail.value = L[1] ? 1 : 0; U.uSparkle.value = L[1] ? 1 : 0; U.uFogOn.value = L[4] ? 1 : 0;
     if (this.forest) this.forest.group.visible = L[0];
-    if (this.rocks) this.rocks.visible = L[0];
+    if (this.rocks) this.rocks.group.visible = L[0];
     if (this.props) { this.props.dressing.visible = L[0]; this.props.air.visible = L[4]; }
     this.scene.environment = L[2] ? this.envMap : null;
     this.post.settings.bloom = L[3]; this.post.settings.grade = L[5];
@@ -169,13 +169,13 @@ export class Stage {
     const mats = new Set<THREE.Material>();
     this.world.traverse((o) => {
       const m = o as THREE.Mesh;
-      m.geometry?.dispose();
+      m.geometry?.dispose(); (m.userData.levels as THREE.BufferGeometry[] | undefined)?.forEach((g) => g.dispose());
       if (m.material) for (const q of Array.isArray(m.material) ? m.material : [m.material]) mats.add(q);
       if ((o as THREE.InstancedMesh).isInstancedMesh) (o as THREE.InstancedMesh).dispose();
     });
     for (const m of mats) m.dispose();
     this.forest?.dispose(); this.props?.dispose();
     this.sun.shadow.map?.dispose(); this.sun.shadow.map = null;
-    this.world = null; this.forest = null; this.props = null; this.rocks = null;
+    this.world = null; this.forest = null; this.props = null; this.rocks = null; this.run = null;
   }
 }

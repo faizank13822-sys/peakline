@@ -128,7 +128,6 @@ function runMeshes(park: Park, mat: THREE.Material, group: THREE.Group): void {
   for (let r0 = 0; r0 < rows - 1; r0 += block) {
     const n = Math.min(block, rows - 1 - r0) + 1;
     const pos = new Float32Array(n * cols * 3), nor = new Float32Array(n * cols * 3), sn = new Uint8Array(n * cols * 3), tr = new Float32Array(n * cols * 2);
-    const idx = new Uint16Array((n - 1) * (cols - 1) * 6);
     for (let r = 0; r < n; r++) {
       const R = r0 + r, d = from + R * step, up = Math.max(0, R - 1), dn = Math.min(rows - 1, R + 1);
       for (let k = 0; k < cols; k++) {
@@ -144,13 +143,16 @@ function runMeshes(park: Park, mat: THREE.Material, group: THREE.Group): void {
         tr[i * 2] = ALL[k]; tr[i * 2 + 1] = d;
       }
     }
-    let q = 0;
-    for (let r = 0; r < n - 1; r++) for (let k = 0; k < cols - 1; k++) {
-      const a = r * cols + k, b = a + 1, e = a + cols, f = e + 1;
-      idx[q++] = a; idx[q++] = b; idx[q++] = e; idx[q++] = b; idx[q++] = f; idx[q++] = e;
-    }
-    const mesh = new THREE.Mesh(finish(pos, nor, sn, tr, idx).geo, mat);
-    mesh.receiveShadow = true; mesh.castShadow = true;
+    // Far blocks skip rows but keep every column, so neighbouring blocks always share the same edge.
+    const index = (skip: number) => {
+      const idx = new Uint16Array(Math.ceil((n - 1) / skip) * (cols - 1) * 6); let q = 0;
+      for (let r = 0; r < n - 1; r += skip) for (let k = 0; k < cols - 1; k++) { const a = r * cols + k, b = a + 1, e = Math.min(n - 1, r + skip) * cols + k, f = e + 1; idx[q++] = a; idx[q++] = b; idx[q++] = e; idx[q++] = b; idx[q++] = f; idx[q++] = e; }
+      return new THREE.BufferAttribute(idx, 1);
+    };
+    const full = finish(pos, nor, sn, tr, index(1).array as Uint16Array).geo;
+    const levels = [full, ...[2, 4].map((skip) => { const g = new THREE.BufferGeometry(); for (const [name, at] of Object.entries(full.attributes)) g.setAttribute(name, at); g.setIndex(index(skip)); g.boundingSphere = full.boundingSphere; return g; })];
+    const mesh = new THREE.Mesh(full, mat);
+    mesh.receiveShadow = true; mesh.castShadow = true; mesh.userData.levels = levels;
     group.add(mesh);
   }
 }
@@ -410,6 +412,10 @@ function cloudSea(park: Park): THREE.Mesh {
   return mesh;
 }
 
+/** Swap far blocks of the run for lighter ones. */
+export function thinRun(run: THREE.Group, cam: THREE.Vector3): void {
+  for (const m of run.children as THREE.Mesh[]) { const g = m.userData.levels as THREE.BufferGeometry[], b = g[0].boundingSphere!, d = cam.distanceTo(b.center) - b.radius; m.geometry = g[d < 60 ? 0 : d < 260 ? 1 : 2]; }
+}
 export interface TerrainParts { group: THREE.Group; run: THREE.Group }
 export function buildTerrain(park: Park): TerrainParts {
   U.uRocky.value = park.def.shape.powderAll ? 1 : 0;

@@ -188,8 +188,8 @@ function cardGeometry(k: number): THREE.BufferGeometry {
   return g;
 }
 
-export function rockGeometry(seed: number): THREE.BufferGeometry {
-  const src = new THREE.IcosahedronGeometry(1, 5), p = src.attributes.position as THREE.BufferAttribute, v = new THREE.Vector3(), r = rng(seed * 71 + 5);
+export function rockGeometry(seed: number, detail = 5): THREE.BufferGeometry {
+  const src = new THREE.IcosahedronGeometry(1, detail), p = src.attributes.position as THREE.BufferAttribute, v = new THREE.Vector3(), r = rng(seed * 71 + 5);
   const cuts = Array.from({ length: 11 }, () => ({ n: new THREE.Vector3(r() * 2 - 1, r() * 1.6 - 0.6, r() * 2 - 1).normalize(), d: 0.52 + r() * 0.32 }));
   for (let i = 0; i < p.count; i++) {
     v.fromBufferAttribute(p, i);
@@ -205,19 +205,31 @@ export function rockGeometry(seed: number): THREE.BufferGeometry {
   return src;
 }
 
-export function buildRocks(park: Park): THREE.Group {
-  const group = new THREE.Group();
-  const mat = new THREE.MeshStandardMaterial({ map: rockColor(), normalMap: rockNormal(), normalScale: new THREE.Vector2(1.4, 1.4), roughness: 0.92 });
-  snowCap(mat, 0.36, 'rock');
-  const m = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler();
-  for (let k = 0; k < 4; k++) {
-    const list = park.rocks.filter((r) => r.kind === k);
-    if (!list.length) continue;
-    const im = new THREE.InstancedMesh(rockGeometry(k + 1), mat, list.length);
-    list.forEach((r, i) => { e.set(0, r.rot, 0); q.setFromEuler(e); im.setMatrixAt(i, m.compose(new THREE.Vector3(r.x, r.y, r.z), q, new THREE.Vector3(r.s, r.s * 0.9, r.s * 1.1))); });
-    im.castShadow = im.receiveShadow = true;
-    im.computeBoundingSphere();
-    group.add(im);
+/** Boulders. The ones close by are carved finely, the rest get a simple version with the same outline. */
+export class Rocks {
+  readonly group = new THREE.Group();
+  private kinds: { near: THREE.InstancedMesh; far: THREE.InstancedMesh; list: { m: Float32Array; x: number; z: number; s: number }[] }[] = [];
+  private lastX = 1e9; private lastZ = 1e9;
+  constructor(park: Park, private reach: number) {
+    const mat = new THREE.MeshStandardMaterial({ map: rockColor(), normalMap: rockNormal(), normalScale: new THREE.Vector2(1.4, 1.4), roughness: 0.92 });
+    snowCap(mat, 0.36, 'rock');
+    const m = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler();
+    for (let k = 0; k < 4; k++) {
+      const list = park.rocks.filter((r) => r.kind === k).map((r) => { e.set(0, r.rot, 0); q.setFromEuler(e); return { m: new Float32Array(m.compose(new THREE.Vector3(r.x, r.y, r.z), q, new THREE.Vector3(r.s, r.s * 0.9, r.s * 1.1)).elements), x: r.x, z: r.z, s: r.s }; });
+      if (!list.length) continue;
+      const make = (detail: number) => { const im = new THREE.InstancedMesh(rockGeometry(k + 1, detail), mat, list.length); im.instanceMatrix.setUsage(THREE.DynamicDrawUsage); im.castShadow = im.receiveShadow = true; im.frustumCulled = false; im.count = 0; this.group.add(im); return im; };
+      const it = { near: make(5), far: make(2), list }; this.kinds.push(it);
+      // Everything starts in the simple set, which is what the baked mountain shadow sees.
+      list.forEach((r, i) => (it.far.instanceMatrix.array as Float32Array).set(r.m, i * 16)); it.far.count = list.length;
+    }
   }
-  return group;
+  update(cam: THREE.Vector3): void {
+    if (Math.hypot(cam.x - this.lastX, cam.z - this.lastZ) < 6) return;
+    this.lastX = cam.x; this.lastZ = cam.z;
+    for (const k of this.kinds) {
+      k.near.count = 0; k.far.count = 0;
+      for (const r of k.list) { const im = Math.hypot(r.x - cam.x, r.z - cam.z) < this.reach + r.s * 9 ? k.near : k.far; (im.instanceMatrix.array as Float32Array).set(r.m, im.count++ * 16); }
+      k.near.instanceMatrix.needsUpdate = k.far.instanceMatrix.needsUpdate = true; k.near.visible = k.near.count > 0; k.far.visible = k.far.count > 0;
+    }
+  }
 }

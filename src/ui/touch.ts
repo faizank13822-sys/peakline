@@ -16,5 +16,5 @@ export class TouchPad {
     const end = (e: PointerEvent) => { if (e.pointerId !== this.id) return; this.id = -1; touch.x = 0; touch.btn &= ~(BTN.tuck | BTN.brake); this.knob.style.transform = ''; this.stick.classList.remove('on'); }; left.addEventListener('pointerup', end); left.addEventListener('pointercancel', end);
     this.el.addEventListener('contextmenu', (e) => e.preventDefault());
   }
-  show(on: boolean): void { this.el.classList.toggle('on', on); }
+  show(on: boolean): void { this.el.classList.toggle('on', on); document.body.classList.toggle('touching', on); }
 }

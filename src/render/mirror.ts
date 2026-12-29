@@ -24,16 +24,16 @@ export class Mirror {
     const m = new THREE.MeshStandardMaterial({ color: s.tint, roughness: 0.13, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2, envMapIntensity: 0.5 });
     this.uniforms.uAmount.value = s.amount;
     hook(m, `mirror-${s.cover}`, (q) => {
-      Object.assign(q.uniforms, this.uniforms, { uIce: { value: iceMap() } });
+      Object.assign(q.uniforms, this.uniforms, { uIce: { value: iceMap() }, uSheet: { value: new THREE.Vector4(s.u0, s.u1, s.d0, s.d1) } });
       q.vertexShader = inject(q.vertexShader, 'fog_pars_vertex', 'uniform mat4 uMirrorM; varying vec4 vMir; varying vec2 vTr;');
       q.vertexShader = inject(q.vertexShader, 'fog_vertex', 'vMir = uMirrorM * vec4(vPkWorld, 1.0); vTr = uv;');
-      q.fragmentShader = inject(q.fragmentShader, 'fog_pars_fragment', `varying vec4 vMir; varying vec2 vTr; uniform sampler2D uMirror, uIce; uniform float uAmount, uOn; vec4 pkI; float pkBare;\n${NOISE_GLSL}`);
+      q.fragmentShader = inject(q.fragmentShader, 'fog_pars_fragment', `varying vec4 vMir; varying vec2 vTr; uniform sampler2D uMirror, uIce; uniform float uAmount, uOn; uniform vec4 uSheet; vec4 pkI; float pkBare;\n${NOISE_GLSL}`);
       q.fragmentShader = inject(q.fragmentShader, 'color_fragment', /* glsl */ `
         pkI = texture2D(uIce, vTr / 5.0) * 0.6 + texture2D(uIce, vTr.yx / 13.0) * 0.4;
         // Drifted snow lies in soft tongues across the ice and stays dull.
         float drift = pkFbm(vTr * vec2(0.16, 0.07) + 3.0) + 0.35 * pkFbm(vTr * 0.6) - 0.17;
         pkBare = 1.0 - smoothstep(${(0.62 - s.cover * 0.3).toFixed(3)}, ${(0.8 - s.cover * 0.3).toFixed(3)}, drift);
-        vec2 q = vec2(min(vTr.x - (${s.u0.toFixed(1)}), ${s.u1.toFixed(1)} - vTr.x), min(vTr.y - (${s.d0.toFixed(1)}), ${s.d1.toFixed(1)} - vTr.y));
+        vec2 q = vec2(min(vTr.x - uSheet.x, uSheet.y - vTr.x), min(vTr.y - uSheet.z, uSheet.w - vTr.y));
         pkBare *= smoothstep(0.0, 1.6, q.x + pkFbm(vTr * 0.8) - 0.5) * smoothstep(0.0, 5.0, q.y);
         float crack = smoothstep(0.035, 0.0, abs(pkFbm(vTr * 0.33 + 20.0) - 0.48)) * 0.35;
         diffuseColor.rgb = diffuseColor.rgb * (0.7 + 0.6 * pkI.a) + crack;
