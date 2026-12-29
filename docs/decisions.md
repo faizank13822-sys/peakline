@@ -5,7 +5,7 @@ Choices made where the spec left room, and why.
 ## Setup
 
 - The GitHub repo was created by hand on github.com, because the workspace the game was built in is not allowed to create repos. Pages is set to deploy from GitHub Actions.
-- `SIM_VERSION` went from 1 to 2 after the first build was already live, because rail ramps and ground handling changed. Replays from the first build are flagged as older physics.
+- `SIM_VERSION` is 3. It went up each time ground handling changed after a build was already live, so replays from those early builds are flagged as older physics.
 
 ## Controls and feel
 
@@ -41,6 +41,9 @@ Choices made where the spec left room, and why.
 - Tone mapping is AgX, because it keeps sunset colour in bright snow better than ACES does.
 - The field of view numbers in the spec (62 to 80) are vertical degrees.
 - Far trees are photographs of the near trees, taken when the park loads. Far boulders and far ground use simpler shapes, and shutters, icicles and railings on houses are only drawn up close.
+- Each quality level has a pixel budget as well as a sharpness limit. Medium never draws more than a 1080p screen holds, so small, dense laptop screens stay fast.
+- Only the lamps nearest the rider are real lights (1 on Low, 2 on Medium, 4 on High), and parks in daylight have none. Every other lamp is painted glow.
+- Trees use matt shading and one shadow sample, because thousands of overlapping boughs were the most expensive thing on screen.
 - In first person, anything closer than an arm's length is left out, or the rider's own jacket fills the screen.
 
 ## Replays

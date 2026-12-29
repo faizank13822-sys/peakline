@@ -14,12 +14,27 @@ All eleven milestones are built.
 - [x] 10. Modes and menus: trail map, Contest, Daily Run, School, goals, locker, settings, gamepad, touch
 - [x] 11. Final pass: performance, accessibility, README, screenshots, bug hunt
 
+## Measured on a real laptop
+
+AMD Radeon integrated graphics, 1080p, Medium, on the live site. 60 fps allows 16.7 ms per frame.
+
+| Park | Graphics time per frame |
+|---|---|
+| Last Light | 13 to 15 ms |
+| Longshadow | 12 to 14 ms |
+| Ember Pipe | about 15 ms |
+| Hollow Pines | 12 to 14 ms |
+| Stormglass | 11 to 15 ms |
+| Lantern Row | 12 to 14 ms |
+
+The last three were timed on the graphics chip itself. The first three were worked out from the total frame time, on a slightly slower build.
+
+In real time, Hollow Pines ran at a steady 60 fps. The first visit takes about 4 seconds to load a park while the browser prepares shaders, and later loads take 1 to 2 seconds.
+
 ## Not proven yet
 
-These need a real graphics card, a real phone or a real gamepad, which the build workspace did not have.
-
-- Frame rate. Draw calls and triangles were counted instead (`node scripts/budget.mjs`).
-- Gamepad feel and touch feel on real hardware.
+- The frame rate on a phone.
+- A real gamepad and real touch screen. Both pass browser tests with simulated input.
 - Safari and Firefox.
 
 ## Next, if work continues

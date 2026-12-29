@@ -44,7 +44,7 @@ There is no server, no account and no tracking. Progress is saved in your own br
 
 How to start a trick: hold Space before the lip, press the spin or flip keys right at the lip, and let go of Space. Holding S or W with A or D at the lip gives a cork. Let go of the keys before you land.
 
-Every key can be changed in Settings. Standard gamepads work, and phones get on-screen controls.
+Every key can be changed in Settings, along with picture quality, landing help, camera motion and volume. Standard gamepads work, and phones get on-screen controls.
 
 ## Run it on your computer
 

@@ -173,7 +173,7 @@ input[type=range]::-moz-range-thumb { width: 14px; height: 24px; background: var
 .slots > div { display: flex; align-items: center; gap: 8px; padding: 6px 0; border-bottom: 1px solid var(--rule); } .slots span { flex: 1; }
 
 /* ---- replay ---- */
-.s-replay { pointer-events: none; } .s-replay .player { transition: transform .35s ease, opacity .35s; } .s-replay .idle .player, .s-replay.idle .player { transform: translateY(102%); opacity: 0; } body.calm .s-replay .player { transition: none; }
+.s-replay { pointer-events: none; overflow: hidden !important; } .s-replay .player { transition: transform .35s ease, opacity .35s; } .s-replay .idle .player, .s-replay.idle .player { transform: translateY(102%); opacity: 0; } body.calm .s-replay .player { transition: none; }
 /* Very slightly see-through: a solid bar here makes some browsers drop the top of the 3D view. */
 .player { position: absolute; left: 0; right: 0; bottom: 0; padding: 12px 26px 14px; background: color-mix(in srgb, var(--paper) 97%, transparent); color: var(--ink); pointer-events: auto; }
 .track { display: flex; align-items: center; gap: 18px; } .time { font-size: 19px; font-weight: 600; white-space: nowrap; }

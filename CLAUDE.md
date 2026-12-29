@@ -12,6 +12,8 @@ Choices made where the spec was open are in `docs/decisions.md`.
 - `npm test` unit tests (simulation, judging, parks, replays)
 - `npm run e2e` browser tests (Playwright)
 - `npm run build` type check and production build into `dist/`
+- `node scripts/shot.mjs <park> <name> "<js>"` saves a screenshot to `.shots/` (`P` is the test handle in `src/testing.ts`)
+- `node scripts/budget.mjs` counts draw calls and triangles, `npx tsx scripts/medals.ts` estimates scores per park
 
 ## Rules that matter
 
