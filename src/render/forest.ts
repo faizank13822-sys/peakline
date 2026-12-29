@@ -56,8 +56,9 @@ function treeGeometry(s: Shape, detail: number): THREE.BufferGeometry {
   return g;
 }
 
-function treeMaterial(map: THREE.Texture, key: string, cut: number, far = false): THREE.MeshStandardMaterial {
-  const m = new THREE.MeshStandardMaterial({ map, vertexColors: true, alphaTest: cut, side: THREE.DoubleSide, roughness: 0.88, envMapIntensity: 0.6 });
+function treeMaterial(map: THREE.Texture, key: string, cut: number, far = false): THREE.MeshLambertMaterial {
+  // Needles are matt, so they skip the shine calculations. With thousands of overlapping boughs that halves their cost.
+  const m = new THREE.MeshLambertMaterial({ map, vertexColors: true, alphaTest: cut, side: THREE.DoubleSide });
   m.defines = { PK_SUN_OUT: '' };
   hook(m, `tree-${key}`, (s) => {
     s.vertexShader = inject(s.vertexShader, 'begin_vertex', `
@@ -107,20 +108,21 @@ export class Forest {
     const map = boughMap(), nearMat = treeMaterial(map, 'near', 0.36), midMat = treeMaterial(map, 'mid', 0.3);
     this.atlas = this.bakeCards(renderer, map);
     const farMat = treeMaterial(this.atlas.texture, 'far', 0.3, true);
-    const make = (g: THREE.BufferGeometry, mat: THREE.Material, cap: number) => {
+    const make = (g: THREE.BufferGeometry, mat: THREE.Material, cap: number, order: number) => {
       const im = new THREE.InstancedMesh(g, mat, Math.max(1, cap));
       im.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
       im.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(Math.max(1, cap) * 3), 3);
       im.instanceColor.setUsage(THREE.DynamicDrawUsage);
       im.frustumCulled = false; im.count = 0; im.receiveShadow = true;
-      this.group.add(im);
+      im.renderOrder = order; this.group.add(im);
       return im;
     };
+    // Nearest first and before the ground, so whatever they cover is never painted.
     SHAPES.forEach((s, k) => {
       const count = this.trees.reduce((a, t) => a + (t.kind === k ? 1 : 0), 0), midGeo = treeGeometry(s, 0.45);
-      this.near.push(make(treeGeometry(s, 1), nearMat, Math.min(count, 260)));
-      this.mid.push(make(midGeo, midMat, Math.min(count, 700)));
-      this.far.push(make(cardGeometry(k), farMat, count));
+      this.near.push(make(treeGeometry(s, 1), nearMat, Math.min(count, 260), -3));
+      this.mid.push(make(midGeo, midMat, Math.min(count, 700), -2));
+      this.far.push(make(cardGeometry(k), farMat, count, -1));
       const all = new THREE.InstancedMesh(midGeo, midMat, Math.max(1, count));
       let c = 0;
       this.trees.forEach((t, i) => { if (t.kind === k) { m.fromArray(this.mats, i * 16); all.setMatrixAt(c++, m); } });
