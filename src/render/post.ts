@@ -119,7 +119,7 @@ export class Post {
     this.tri.material = m; r.setRenderTarget(to); r.render(this.scene, this.cam);
   }
 
-  private sun = new THREE.Vector3();
+  private sun = new THREE.Vector3(); private look = new THREE.Vector3();
   finish(r: THREE.WebGLRenderer, camera: THREE.PerspectiveCamera): void {
     const f = this.final.uniforms, L = this.levels, V = this.ups;
     const auto = r.autoClear; r.autoClear = false;
@@ -134,7 +134,7 @@ export class Post {
     } else { f.tBloom.value = null; f.uBloom.value = 0; }
     // Shafts fade out as the sun leaves the frame.
     this.sun.copy(U.uSunDir.value).multiplyScalar(500).add(camera.position).project(camera);
-    const ahead = U.uSunDir.value.dot(camera.getWorldDirection(new THREE.Vector3())) > 0.05;
+    const ahead = U.uSunDir.value.dot(camera.getWorldDirection(this.look)) > 0.05;
     const sx = this.sun.x * 0.5 + 0.5, sy = this.sun.y * 0.5 + 0.5, edge = Math.max(0, Math.max(Math.abs(sx - 0.5), Math.abs(sy - 0.5)) - 0.5);
     const k = this.settings.shafts && ahead ? Math.max(0, 1 - edge / 0.75) * this.shaftPower : 0;
     if (k > 0.002) {

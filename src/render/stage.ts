@@ -175,7 +175,8 @@ export class Stage {
     this.post.finish(r, this.camera);
     this.post.settings.shafts = shafts;
   }
-  ratio(): number { return Math.min(window.devicePixelRatio || 1, QUALITY[this.quality].pixelRatio, 2) * this.scale * this.limits.ratio; }
+  /** Dense screens are capped by total pixels, so a small sharp laptop does not work harder than a big plain monitor. */
+  ratio(): number { const q = QUALITY[this.quality], area = Math.max(1, this.canvas.clientWidth * this.canvas.clientHeight) / 1e6; return Math.min(window.devicePixelRatio || 1, q.pixelRatio, Math.sqrt(q.pixels / area)) * this.scale * this.limits.ratio; }
 
   /** Free GPU memory before the next park loads. */
   clear(): void {
