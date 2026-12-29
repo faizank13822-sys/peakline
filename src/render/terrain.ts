@@ -17,7 +17,7 @@ export function snowMaterial(): THREE.MeshStandardMaterial {
     s.fragmentShader = inject(s.fragmentShader, 'fog_pars_fragment', /* glsl */ `
       varying vec3 vSnow; varying vec2 vTrail;
       uniform sampler2D uCord, uPow, uIceMap, uGrain, uRockC, uRockN;
-      uniform float uDetail, uSparkle; uniform vec3 uSnowLift;
+      uniform float uDetail, uSparkle, uRocky; uniform vec3 uSnowLift;
       vec3 pkSunLit; float pkBareRock; vec4 pkCord, pkPow, pkPow2, pkIce; vec3 pkMix; float pkDist, pkSeam; vec3 pkFlatN;
       ${NOISE_GLSL}
       float pkGlint(vec2 p, float cell, vec3 h){
@@ -45,8 +45,10 @@ export function snowMaterial(): THREE.MeshStandardMaterial {
       snowC = mix(snowC, vec3(0.50, 0.66, 0.74) * (0.85 + 0.35 * pkIce.a), pkMix.z * 0.8);
       // Wind strips the steepest faces down to rock.
       { vec3 gx = normalize(cross(dFdx(vPkWorld), dFdy(vPkWorld))); float up = abs(gx.y);
-        pkBareRock = vSnow.y * (1.0 - smoothstep(0.66, 0.80, up + (pkPow2.a - 0.45) * 0.5 + (patchy - 0.5) * 0.25)) * smoothstep(0.0, 0.2, 0.97 - up);
-        snowC = mix(snowC, texture2D(uRockC, vPkWorld.zy * 0.13 + vPkWorld.x * 0.07).rgb * 0.85, pkBareRock); }
+        vec4 rk = texture2D(uRockN, vPkWorld.zy * 0.13 + vPkWorld.x * 0.07), rk2 = texture2D(uRockN, vPkWorld.yx * 0.034 + vPkWorld.z * 0.021);
+        float face = up + (rk2.a - 0.4) * 0.34 + (rk.a - 0.4) * 0.2 + (patchy - 0.5) * 0.12;
+        pkBareRock = uRocky * vSnow.y * (1.0 - smoothstep(0.700, 0.735, face)) * smoothstep(0.02, 0.12, 0.95 - up);
+        snowC = mix(snowC, texture2D(uRockC, vPkWorld.zy * 0.13 + vPkWorld.x * 0.07).rgb * vec3(0.42, 0.45, 0.5) * (0.55 + 0.9 * rk.a), pkBareRock); }
       diffuseColor.rgb = snowC;`);
     s.fragmentShader = inject(s.fragmentShader, 'roughnessmap_fragment', /* glsl */ `
       roughnessFactor = pkMix.x * (0.60 + 0.22 * pkCord.a) + pkMix.y * (0.74 + 0.2 * pkPow.a) + pkMix.z * (0.16 + 0.3 * pkIce.a);
@@ -281,7 +283,7 @@ function dyeLines(c: Course, color: string): THREE.Mesh | null {
     s.vertexShader = inject(s.vertexShader, 'fog_pars_vertex', 'varying vec2 vDye;'); s.vertexShader = inject(s.vertexShader, 'fog_vertex', 'vDye = uv;');
     s.vertexShader = s.vertexShader.replace('#include <uv_pars_vertex>', '#include <uv_pars_vertex>\n#ifndef USE_UV\n#endif');
     s.fragmentShader = inject(s.fragmentShader, 'fog_pars_fragment', `varying vec2 vDye;\n${NOISE_GLSL}`);
-    s.fragmentShader = inject(s.fragmentShader, 'color_fragment', 'diffuseColor.a *= (1.0 - smoothstep(0.45, 1.0, abs(vDye.x) + (pkNoise(vPkWorld.xz * 14.0) - 0.5) * 0.7)) * (0.55 + 0.4 * pkNoise(vPkWorld.xz * 5.0));');
+    s.fragmentShader = inject(s.fragmentShader, 'color_fragment', 'diffuseColor.a *= (1.0 - smoothstep(0.45, 1.0, abs(vDye.x) + (pkNoise(vPkWorld.xz * 14.0) - 0.5) * 0.7)) * (0.72 + 0.28 * pkNoise(vPkWorld.xz * 5.0));');
   });
   const mesh = new THREE.Mesh(g, m);
   mesh.receiveShadow = true; mesh.renderOrder = 1;
@@ -306,8 +308,10 @@ function mountains(park: Park): THREE.Mesh {
   const drop = c.profile(c.length), fall = -drop / c.length;
   const height = (x: number, d: number, r: number, edge: number): number => {
     const dd = clamp(d, -600, c.length + 900), valley = -dd * fall - 60 - 70 * smooth(200, 900, r);
-    let ridge = 0, a = 1, f = 1 / 1500, prev = 1;
-    for (let o = 0; o < 6; o++) { let n = 1 - Math.abs(noise2(x * f + s.seed * 3.1, d * f + s.seed * 1.7, s.seed + o * 7)); n *= n; ridge += n * a * prev; prev = n; a *= 0.5; f *= 2.07; }
+    // Bend the grid before folding the noise, so ridges wander instead of standing in rows of teeth.
+    const wx = x + 420 * noise2(x / 1300 + 3, d / 1300, s.seed + 71) + 130 * noise2(x / 420, d / 420 + 9, s.seed + 72), wd = d + 420 * noise2(x / 1300, d / 1300 + 5, s.seed + 73) + 130 * noise2(x / 420 + 7, d / 420, s.seed + 74);
+    let ridge = 0, a = 1, f = 1 / 1750, prev = 1;
+    for (let o = 0; o < 6; o++) { const v = noise2(wx * f + s.seed * 3.1, wd * f + s.seed * 1.7, s.seed + o * 7); let n = 1.1 - Math.sqrt(v * v + (o < 2 ? 0.022 : 0.006)); n *= n; ridge += n * a * prev; prev = Math.min(1, n); a *= 0.44; f *= 2.07; }
     const mass = 0.55 + 0.75 * (noise2(x / 3800 + 9, d / 3800, s.seed + 60) * 0.5 + 0.5);
     const env = smooth(s.near * 0.35, s.near * 1.7, r) * (0.55 + 0.45 * smooth(1500, 6000, r));
     const m = valley + (ridge - 0.62) * 560 * s.height * mass * env + 60 * env;
@@ -406,6 +410,7 @@ function cloudSea(park: Park): THREE.Mesh {
 
 export interface TerrainParts { group: THREE.Group; run: THREE.Group }
 export function buildTerrain(park: Park): TerrainParts {
+  U.uRocky.value = park.def.shape.powderAll ? 1 : 0;
   const group = new THREE.Group(), run = new THREE.Group(), c = park.course;
   group.add(run);
   runMeshes(park, snowMaterial(), run);
@@ -423,7 +428,7 @@ export function buildTerrain(park: Park): TerrainParts {
     }
   }
   if (c.pipes.length) { const mesh = new THREE.Mesh(pipeGeometry(c), twoSided); mesh.receiveShadow = true; mesh.castShadow = true; group.add(mesh); }
-  const dye = dyeLines(c, park.def.light.elevation > 25 ? '#1d6f86' : '#0d5f7c');
+  const dye = dyeLines(c, park.def.light.elevation > 25 ? '#1a7fb4' : '#0b5aa6');
   if (dye) group.add(dye);
   group.add(mountains(park));
   if (park.def.scenery.cloudSea !== undefined) group.add(cloudSea(park));

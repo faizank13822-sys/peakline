@@ -17,6 +17,7 @@ export const U = {
   uFogHeight: { value: 60 },
   uFogOn: { value: 1 },
   uCover: { value: 0 },
+  uRocky: { value: 0 },
   uDetail: { value: 1 },
   uSparkle: { value: 1 },
   uSnowLift: { value: new THREE.Color() },

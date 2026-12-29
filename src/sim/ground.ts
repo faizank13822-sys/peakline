@@ -69,7 +69,10 @@ export function stepGround(w: World, s: SimState, inp: InputFrame): void {
       yaw -= RIDE.align * slip * clamp(speed / 2.5, 0, 1);
       if (Math.abs(steer) < 0.1 && !s.inPipe && speed > 2.5) {
         // With no input the rider relaxes toward the fall line of the run.
-        set(want, c.bend(d) - (d < c.finish ? clamp((s.p.x - c.centre(d)) * 0.03, -0.2, 0.2) : 0), 0, -1);
+        // On a rail ramp that means the middle of the ramp.
+        const u = s.p.x - c.centre(d), form = s.form >= 0 ? c.forms[s.form] : null;
+        const pull = !form ? clamp(u * 0.03, -0.2, 0.2) : form.style === 'rail' ? clamp((u - form.u) * 0.09, -0.2, 0.2) : 0;
+        set(want, c.bend(d) - (d < c.finish ? pull : 0), 0, -1);
         flatten(want, s.n); norm(want);
         const a = signedAngle(dir, want, s.n);
         if (Math.abs(a) < 1.2) yaw += clamp(a, -0.35, 0.35) * RIDE.lineAssist * 2.6;
@@ -165,7 +168,8 @@ export function stepGround(w: World, s: SimState, inp: InputFrame): void {
   s.snow = contact.snow;
   s.inPipe = contact.pipe >= 0;
   const form = contact.form >= 0 ? c.forms[contact.form] : null;
-  s.onLip = !!form && form.style !== 'cliff' && d > form.d0 + 1;
+  s.form = contact.form;
+  s.onLip = !!form && form.style !== 'cliff' && d > (form.style === 'rail' ? form.d1 - 2.8 : form.d0 + 1);
   s.feature = form ? form.id : '';
 
   const o = c.hit(s.p.x, s.p.y, s.p.z, 0.32);
@@ -176,7 +180,11 @@ export function stepGround(w: World, s: SimState, inp: InputFrame): void {
       const dx = s.p.x - o.x, dz = s.p.z - o.z, l = Math.sqrt(dx * dx + dz * dz) || 1;
       s.p.x = o.x + dx / l * (o.r + 0.33); s.p.z = o.z + dz / l * (o.r + 0.33);
       const into = (s.v.x * dx + s.v.z * dz) / l;
-      if (into < 0) { s.v.x -= into * dx / l; s.v.z -= into * dz / l; }
+      if (into < 0) {
+        s.v.x -= into * dx / l; s.v.z -= into * dz / l;
+        // Resting nose-first against something: slide round whichever side is nearer.
+        if (speed < 1.5) { const way = s.v.x * -dz + s.v.z * dx + (dx || 1) * -1e-3 >= 0 ? 1 : -1; s.v.x += way * -dz / l * 5 * DT; s.v.z += way * dx / l * 5 * DT; }
+      }
     }
   }
 }
@@ -185,9 +193,9 @@ const out: { type: FeatureType; id: string } = { type: 'snow', id: '' };
 function lipKind(w: World, s: SimState) {
   out.type = 'snow'; out.id = '';
   if (s.inPipe) { if (wallAngle(w, s) > 0.8) { out.type = 'pipe'; } return out; }
-  if (s.feature) {
-    const f = w.course.forms.find((q) => q.id === s.feature);
-    if (f && f.feature) { out.type = f.style === 'park' ? 'kicker' : 'natural'; out.id = f.id; }
+  if (s.form >= 0) {
+    const f = w.course.forms[s.form];
+    if (f.feature) { out.type = f.style === 'park' ? 'kicker' : 'natural'; out.id = f.id; }
   }
   return out;
 }

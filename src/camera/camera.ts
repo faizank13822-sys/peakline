@@ -38,9 +38,9 @@ export class RideCamera {
 
     if (this.mode === 'first' && s.mode !== 'crash') { this.first(cam, who, dt, speed); this.fresh = false; return; }
     const close = this.mode === 'close', trick = this.mode === 'trick' && s.mode === 'air';
-    const back = (close ? 2.9 : 4.7) + this.air * (close ? 1.4 : 3.0) + (calm ? 0 : Math.min(0.9, speed * 0.02));
+    const back = (close ? 2.7 : 4.05) + this.air * (close ? 1.0 : 1.75) + (calm ? 0 : Math.min(0.9, speed * 0.02));
     this.back += (back - this.back) * (fresh ? 1 : 1 - Math.exp(-dt * 5));
-    const high = (close ? 0.75 : 1.35) + this.air * (close ? 0.7 : 1.9);
+    const high = (close ? 0.7 : 1.2) + this.air * (close ? 0.6 : 1.45);
     // Sit behind along the slope, so the ground ahead stays in view on steep faces.
     const p = this.b.copy(c).addScaledVector(this.dir, -this.back); p.y += high - Math.min(0.12, slope * 0.72) * this.back * (s.mode === 'air' ? 0.45 : 1);
     if (inPipe) p.x += (pipe.x - p.x) * 0.4;
@@ -57,7 +57,7 @@ export class RideCamera {
 
     // Look a little ahead of the rider on snow, and down toward the landing in the air.
     const look = this.a.copy(c).addScaledVector(this.dir, trick ? 0.2 : 2.6); look.y += (close ? 0.2 : 0.35) + slope * (trick ? 0 : 1.6);
-    if (s.mode === 'air' && !trick) look.lerp(this.c.set(s.air.landX, s.air.landY + 0.5, s.air.landZ), 0.34 * this.air);
+    if (s.mode === 'air' && !trick) look.lerp(this.c.set(s.air.landX, s.air.landY + 0.5, s.air.landZ), 0.2 * this.air);
     if (fresh) this.aim.copy(look); else { this.aim.addScaledVector(v, dt); this.aim.lerp(look, 1 - Math.exp(-dt * 11)); }
     // Whatever happens, the rider stays in the frame.
     const roll = calm ? 0 : clamp(-who.motion.lean * (who.motion.sw ? -1 : 1) * 0.085 * set.motion, -0.09, 0.09);

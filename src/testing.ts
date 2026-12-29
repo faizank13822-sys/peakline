@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import type { Game, RideMode } from './game';
 import { newMotion, type Motion } from './rider/rig';
-import { handsOff, tucker } from './sim/bots';
+import { follow, handsOff, piper, tucker } from './sim/bots';
 import type { InputFrame, SimState } from './sim/types';
 
 export function attach(game: Game): void {
@@ -13,7 +13,13 @@ export function attach(game: Game): void {
     realtime(): void { game.stepMode = false; },
     step(seconds: number, input: InputFrame): void { game.advance(seconds, input); },
     bot(name: 'handsOff' | 'tucker', seconds: number): void { const b = name === 'handsOff' ? handsOff : tucker; game.advance(seconds, (s) => b(game.world!, s)); },
-    until(input: InputFrame, test: (s: SimState) => boolean, max = 60): boolean { for (let i = 0; i < max * 120; i++) { game.advance(1 / 120, input); if (test(game.state!)) return true; } return false; },
+    /** Keep feeding this input while drawing. Pass null to hand back control. */
+    hold(i: InputFrame | null): void { game.input.scripted = i; },
+    /** Hold a line u metres right of centre until a test passes. */
+    line(u: number, test: (s: SimState) => boolean, max = 40, btn: (s: SimState) => number = () => 0): boolean { const b = follow(() => u); for (let i = 0; i < max * 60; i++) { game.advance(1 / 60, (s) => ({ ...b(game.world!, s), ...(s.mode === 'gate' ? {} : { btn: btn(s) }) })); if (test(game.state!)) return true; } return false; },
+    /** Ride the pipe wall to wall, holding a trick in the air. */
+    pipe(seconds: number, o: { spinFor?: number; btn?: number; btnFor?: number; grab?: number } = {}): void { const b = piper((t) => ({ steer: t < (o.spinFor ?? 0) ? -127 * game.state!.air.pipeSide : 0, btn: (t < (o.btnFor ?? 0) ? o.btn ?? 0 : 0) | (t > 0.35 && t < 1.2 ? o.grab ?? 0 : 0) })); game.advance(seconds, (s) => b(game.world!, s)); },
+    until(input: InputFrame, test: (s: SimState) => boolean, max = 60): boolean { for (let i = 0; i < max * 60; i++) { game.advance(1 / 60, input); if (test(game.state!)) return true; } return false; },
     /** Ride hands off to a kicker, then hold keys at the lip. Stops stopAt seconds into the air, or on landing. */
     trick(id: string, o: { steer?: number; spinFor?: number; btn?: number; btnFor?: number; grab?: number; grabFrom?: number; grabTo?: number; stopAt?: number }): string[] {
       const f = game.park!.course.forms.find((q) => q.id === id)!, names: string[] = [];

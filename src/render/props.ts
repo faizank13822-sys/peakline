@@ -9,6 +9,7 @@ import { Mirror } from './mirror';
 import { hook, inject, NOISE_GLSL, U } from './shared';
 import { asTexture, canvas, metalRough, puffMap, softDot } from './textures';
 
+interface Pool { x: number; z: number; w: number; l: number; color: THREE.Color }
 export interface Lamp { p: THREE.Vector3; color: THREE.Color; power: number; reach: number }
 const V = THREE.Vector3;
 
@@ -230,16 +231,25 @@ export class Props {
   private lampParts(): void {
     if (!this.heads.length) return;
     const n = this.heads.length, cone = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.16, 2.9, 5, 28, 6, true).translate(0, -2.5, 0), coneMaterial(), n);
-    const glow = new THREE.InstancedMesh(new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), glowMaterial(), n), star = new THREE.InstancedMesh(new THREE.PlaneGeometry(1.5, 1.5), haloMaterial(), n);
-    const m = new THREE.Matrix4(), q = new THREE.Quaternion(), up = new V(0, 1, 0), e = 1.5;
+    const star = new THREE.InstancedMesh(new THREE.PlaneGeometry(1.5, 1.5), haloMaterial(), n);
+    const m = new THREE.Matrix4(), q = new THREE.Quaternion(), pools: Pool[] = [];
     this.lamps.filter((l) => this.heads.includes(l.p)).forEach((l, i) => {
-      const gy = this.c.height(l.p.x, l.p.z), h = l.p.y - gy, s = h / 5; cone.setMatrixAt(i, m.compose(l.p, q.identity(), new V(s, s, s))); cone.setColorAt(i, l.color);
-      const nx = (this.c.height(l.p.x - e, l.p.z) - this.c.height(l.p.x + e, l.p.z)) / (2 * e), nz = (this.c.height(l.p.x, l.p.z - e) - this.c.height(l.p.x, l.p.z + e)) / (2 * e);
-      q.setFromUnitVectors(up, new V(nx, 1, nz).normalize()); glow.setMatrixAt(i, m.compose(new V(l.p.x, gy + 0.07, l.p.z), q, new V(l.reach, 1, l.reach))); glow.setColorAt(i, l.color);
+      const s = (l.p.y - this.c.height(l.p.x, l.p.z)) / 5; cone.setMatrixAt(i, m.compose(l.p, q.identity(), new V(s, s, s))); cone.setColorAt(i, l.color);
+      pools.push({ x: l.p.x, z: l.p.z, w: l.reach, l: l.reach, color: l.color });
       star.setMatrixAt(i, m.compose(l.p, q.identity(), new V(1, 1, 1))); star.setColorAt(i, l.color);
     });
-    for (const i of [cone, glow, star]) { i.frustumCulled = false; i.renderOrder = 6; }
-    this.air.add(cone, star); this.group.add(glow);
+    for (const i of [cone, star]) { i.frustumCulled = false; i.renderOrder = 6; }
+    this.air.add(cone, star); this.glowPools(pools);
+  }
+  /** Painted light that follows the shape of the snow under each lamp. */
+  private glowPools(list: Pool[]): void {
+    const n = 9, pos: number[] = [], uv: number[] = [], col: number[] = [], idx: number[] = [];
+    for (const p of list) {
+      const b = pos.length / 3;
+      for (let i = 0; i <= n; i++) for (let k = 0; k <= n; k++) { const u = i / n * 2 - 1, v = k / n * 2 - 1, x = p.x + u * p.w / 2, z = p.z + v * p.l / 2; pos.push(x, this.c.height(x, z) + 0.05, z); uv.push(u, v); col.push(p.color.r, p.color.g, p.color.b); if (i && k) { const a = b + i * (n + 1) + k; idx.push(a - n - 2, a - 1, a - n - 1, a - n - 1, a - 1, a); } }
+    }
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setAttribute('aCol', new THREE.Float32BufferAttribute(col, 3)); g.setIndex(idx);
+    const mesh = new THREE.Mesh(g, glowMaterial()); mesh.frustumCulled = false; mesh.renderOrder = 5; this.group.add(mesh);
   }
 
   // ---- snow gun ----
@@ -297,8 +307,7 @@ export class Props {
     hook(lm, 'lantern', (q) => { q.fragmentShader = inject(q.fragmentShader, 'emissivemap_fragment', 'totalEmissiveRadiance = diffuseColor.rgb * (2.6 + 2.0 * pow(abs(dot(normal, normalize(vViewPosition))), 2.0)); diffuseColor.rgb *= 0.3;'); });
     const im = new THREE.InstancedMesh(lg, lm, lan.length); lan.forEach((m, i) => { im.setMatrixAt(i, m); im.setColorAt(i, new THREE.Color(cols[Math.floor(hash2(i, 4, 1) * 4)])); }); im.frustumCulled = false; this.dressing.add(im);
     // Warm pools of light under each string.
-    const gl = new THREE.InstancedMesh(new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), glowMaterial(), street.length), m = new THREE.Matrix4(), up = new V(0, 1, 0), q = new THREE.Quaternion();
-    street.forEach(({ p }, i) => { const d = -p.z, st = c.steep(d); q.setFromUnitVectors(up, new V(0, 1, -st).normalize()); m.compose(new V(p.x, c.ground(p.x - c.centre(d), d) + 0.06, p.z), q, new V(13, 1, 11)); gl.setMatrixAt(i, m); gl.setColorAt(i, new THREE.Color('#ffae5c').multiplyScalar(0.8)); }); gl.frustumCulled = false; gl.renderOrder = 5; this.group.add(gl);
+    this.glowPools(street.map(({ p }) => ({ x: p.x, z: p.z, w: 13, l: 11, color: new THREE.Color('#ffae5c').multiplyScalar(0.8) })));
     for (const ice of c.ice) if (ice.d1 - ice.d0 > 30) this.mirrors.push(new Mirror(c, { ...ice, amount: 1.25, tint: '#26343c', cover: 0.42 }, false));
     for (const x of this.mirrors) this.group.add(x.mesh);
   }
@@ -343,6 +352,8 @@ export class Props {
     if (hgt > 0.7) {
       k.box(wall, f.hw * 1.86, hgt - 0.2, L * 0.94, 0, low + hgt / 2 - 0.3 - Math.tan(slope) * L * 0.24, 0).box('darkwood', f.hw * 2.06, 0.22, L * 1.0 / Math.cos(slope), 0, top - 0.55, 0, -slope);
       for (const s of [-1, 1]) for (let z = -L / 2 + 1.4; z < L / 2 - 0.8; z += 2.4) { const gy = c.ground(f.u, mid - z), roofY = c.formTop(f, f.u, mid - z), wy = Math.min(gy + 1.7, roofY - 1.15); if (roofY - gy > 1.9) k.box(hash2(Math.floor(z * 3), s, 2) < 0.7 ? 'window' : 'unlit', 0.05, 1.05, 0.95, s * (f.hw * 0.93 + 0.03), wy, z).box('darkwood', 0.12, 0.09, 1.2, s * (f.hw * 0.93 + 0.05), wy - 0.6, z); }
+      const gu = c.ground(f.u, f.d0), tu = c.formTop(f, f.u, f.d0); if (tu - gu > 1.8) for (const u of [-1, 1]) k.box('window', 1, 1.1, 0.05, u * f.hw * 0.45, Math.min(gu + 1.5, tu - 1.1), L * 0.47 + 0.03).box('darkwood', 1.25, 0.1, 0.12, u * f.hw * 0.45, Math.min(gu + 1.5, tu - 1.1) - 0.62, L * 0.47 + 0.05);
+      for (const e of [-1, 1]) for (const u of [-1, 1]) { const dd = mid - e * L * 0.49, ty = c.formTop(f, f.u, dd); if (ty - c.ground(f.u, dd) > 1.2) k.box('lamp', 0.12, 0.16, 0.12, u * f.hw * 0.98, ty - 0.42, e * L * 0.5); }
       const gy = c.ground(f.u, f.d1); if (c.formTop(f, f.u, f.d1) - gy > 1.8) for (const u of [-1, 1]) k.box('window', 1, 1.1, 0.05, u * f.hw * 0.45, Math.min(gy + 1.5, c.formTop(f, f.u, f.d1) - 1.1), -L * 0.47 - 0.03);
     }
     k.build(this.group);
@@ -402,7 +413,8 @@ function coneMaterial(): THREE.ShaderMaterial {
 }
 function glowMaterial(): THREE.ShaderMaterial {
   return new THREE.ShaderMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4, uniforms: { ...U },
-    vertexShader: 'varying vec2 vU; varying vec3 vC, vW; void main(){ vC = instanceColor; vU = uv * 2.0 - 1.0; vec4 w = instanceMatrix * vec4(position, 1.0); vW = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }',
+    side: THREE.DoubleSide,
+    vertexShader: 'attribute vec3 aCol; varying vec2 vU; varying vec3 vC, vW; void main(){ vC = aCol; vU = uv; vec4 w = modelMatrix * vec4(position, 1.0); vW = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }',
     fragmentShader: `varying vec2 vU; varying vec3 vC, vW; uniform float uFogDensity; ${NOISE_GLSL} void main(){ float r = length(vU); float a = pow(max(1.0 - r, 0.0), 2.1); a *= 0.85 + 0.3 * pkNoise(vW.xz * 2.3); gl_FragColor = vec4(vC * a * 0.5 * exp(-length(vW - cameraPosition) * uFogDensity), 1.0); }` });
 }
 function haloMaterial(): THREE.ShaderMaterial {

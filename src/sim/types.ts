@@ -99,6 +99,8 @@ export interface SimState {
   tuck: number;
   braking: boolean;
   held: boolean;
+  /** Kicker, ramp or roof underfoot: its index in the course, and its id. */
+  form: number;
   feature: string;
   onLip: boolean;
   inPipe: boolean;

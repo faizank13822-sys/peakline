@@ -101,7 +101,7 @@ export class Avatar {
 
     if (this.impact > 0) { this.rig.bump(this.impact); this.impact = 0; }
     this.rig.body.uniforms.uRim.value.setRGB(1, 0.5, 0.16).multiplyScalar(0.03 + Math.pow(s.judge.style / 100, 1.4) * 1.5);
-    this.rig.body.uniforms.uSnowy.value += ((s.mode === 'crash' ? 1 : 0) - this.rig.body.uniforms.uSnowy.value) * Math.min(1, dt * (s.mode === 'crash' ? 3 : 0.12));
+    this.rig.body.uniforms.uSnowy.value += ((s.mode === 'crash' ? 0.42 : 0) - this.rig.body.uniforms.uSnowy.value) * Math.min(1, dt * (s.mode === 'crash' ? 3 : 0.16));
     this.rig.update(m, dt);
     this.rig.root.position.copy(pos); this.rig.root.quaternion.copy(q);
     this.rig.root.updateMatrixWorld(true);

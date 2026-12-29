@@ -34,7 +34,7 @@ export class Hud {
     const seen = new Set<string>(); for (const r of c.rails) if (!seen.has(r.id)) { seen.add(r.id); this.rail.prepend(h('i', { class: 'tick r', style: `top:${(-r.pts[0].z / c.finish * 100).toFixed(1)}%` })); }
     this.reset();
   }
-  reset(): void { this.shown = 0; this.flashT = 0; this.flash.className = 'hud-flash'; this.form = null; this.memo.clear(); this.text(this.name, 'name', ''); this.text(this.line, 'line', ''); this.text(this.note, 'note', ''); }
+  reset(): void { this.shown = 0; this.flashT = 0; this.flash.className = 'hud-flash'; this.flash.replaceChildren(); this.form = null; this.memo.clear(); this.text(this.name, 'name', ''); this.text(this.line, 'line', ''); this.text(this.note, 'note', ''); }
   tag(t: Tag): void {
     this.flash.className = `hud-flash on ${t.cls}`; this.flash.replaceChildren(h('b', {}, t.word), t.points ? h('span', { class: 'num' }, t.points) : ''); this.flashT = 1.15;
     this.text(this.note, 'note', t.notes);

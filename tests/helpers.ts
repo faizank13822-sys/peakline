@@ -41,7 +41,7 @@ export function launch(w: World, lip: number, speed: number, pop = 0): SimState 
   s.f = { x: 0, y: Math.sin(a), z: -Math.cos(a) };
   s.n = { x: 0, y: Math.cos(a), z: Math.sin(a) };
   s.v = { x: 0, y: Math.sin(a) * speed + s.n.y * pop, z: -Math.cos(a) * speed + s.n.z * pop };
-  s.feature = f.id; s.onLip = true;
+  s.form = w.course.forms.indexOf(f); s.feature = f.id; s.onLip = true;
   return s;
 }
 export function until(w: World, s: SimState, input: (s: SimState, t: number) => InputFrame, stop: (e: SimEvent, s: SimState) => boolean, maxT = 60): SimEvent | null {

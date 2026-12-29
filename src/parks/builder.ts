@@ -267,11 +267,13 @@ export function buildPark(def: ParkDef): Park {
       course.rails.push({ id: f.id, name: f.name, look, pts, cum, total: cum[cum.length - 1], half: f.half ?? (look === 'box' ? 0.3 : 0.05), posts: look === 'rail' || look === 'box' });
     }
     if (f.ramp !== false) {
-      const lip = d - 0.8, ground = Math.atan(course.steep(lip)) / RAD;
-      course.forms.push(ramp(course, {
-        id: f.id, name: f.name, style: 'rail', lip, u, hw: look(f) === 'box' ? 1.5 : 1.25, side: 1.3,
-        height: Math.max(0.35, knots[0][1] - 0.02), angle: 4.5 - ground, radius: 20, feature: false,
-      }));
+      // A short S-shaped step that lifts the rider level with the bar and leaves them running along it.
+      const lip = d - 0.8, rise = knots[0][1] + 0.03, L = 6 + rise * 9, n = Math.ceil(L / STEP - 1e-6), h2 = new Float64Array(n + 1);
+      for (let i = 0; i <= n; i++) { const x = Math.min(i * STEP, L); h2[i] = course.nominal(u, lip - L + x) + rise * smooth(0, 1, x / L) + 0.004; }
+      course.forms.push({
+        id: f.id, name: f.name, style: 'rail', d0: lip - L, d1: lip, u, hw: look(f) === 'box' ? 1.75 : 1.5, side: 1.3, h: h2, dig: 0, digLen: 0,
+        lipHeight: rise, lipAngle: 0, gap: 0, landing: 0, landAngle: 0, window: null, feature: false,
+      });
     }
   }
   for (const i of def.ice ?? []) course.ice.push({ d0: at(i.from), d1: at(i.to), u0: i.u0, u1: i.u1 } satisfies IcePatch);

@@ -23,7 +23,7 @@ export function createState(w: World, from?: number): SimState {
   const s: SimState = {
     tick: 0, rand: w.opt.seed | 0, mode: 'gate', modeT: 0,
     p: v3(x, c.height(x, -d), -d), v: v3(), f: v3(0, 0, -1), n: v3(0, 1, 0),
-    edge: 0, slip: 0, load: 0, loose: 0, snow: 0, tuck: 0, braking: false, held: false, feature: '', onLip: false, inPipe: false,
+    edge: 0, slip: 0, load: 0, loose: 0, snow: 0, tuck: 0, braking: false, held: false, form: -1, feature: '', onLip: false, inPipe: false,
     butter: 0, butterT: 0, butterYaw: 0,
     last: { l: -9999, r: -9999, w: -9999, s: -9999, al: -9999, ar: -9999 }, since: { w: -9999, s: -9999 }, prevBtn: 0,
     air: newAir(), rail: newRail(), railCool: 0, crashV: v3(), wobble: 0,
@@ -134,7 +134,7 @@ function stepReset(w: World, s: SimState): void {
     copy(s.p, s.safe.p); set(s.v, 0, 0, 0);
     w.course.probe(s.p.x, s.p.y, s.p.z, contact);
     copy(s.n, contact.n); copy(s.f, s.safe.f); flatten(s.f, s.n); norm(s.f);
-    s.snow = contact.snow; s.inPipe = false; s.feature = ''; s.onLip = false; s.loose = 0; s.load = 0;
+    s.snow = contact.snow; s.inPipe = false; s.form = -1; s.feature = ''; s.onLip = false; s.loose = 0; s.load = 0;
     s.modeT = 0.5;
     s.events.push({ type: 'respawn' });
   }
