@@ -120,10 +120,13 @@ function guard(w: World, s: SimState, d: number): void {
     return;
   }
   s.safeT -= DT;
-  if (s.mode === 'ground' && s.safeT <= 0 && !s.onLip && !s.inPipe && s.wobble <= 0 && Math.abs(u) < Math.max(4, c.shape.half(d) * 0.8) && s.n.y > 0.82) {
-    copy(s.safe.p, s.p);
-    set(s.safe.f, c.bend(d), 0, -1);
+  if (s.mode === 'ground' && s.safeT <= 0 && !s.onLip && !s.inPipe && s.wobble <= 0 && s.n.y > 0.8) {
+    // Away from the groomed run, the safe spot is level with the rider but back on the edge of it.
+    const lim = Math.max(4, c.shape.half(d) * 0.8), at = Math.max(-lim, Math.min(lim, u)), x = c.centre(d) + at, y = c.height(x, s.p.z);
     s.safeT = 0.5;
+    if (at !== u && (c.forms.some((f) => d > f.d0 - 4 && d < f.d1 + 3 && Math.abs(at - f.u) < f.hw + 1.5) || c.hit(x, y + 0.5, s.p.z, 1.4))) return;
+    set(s.safe.p, x, at === u ? s.p.y : y, s.p.z);
+    set(s.safe.f, c.bend(d), 0, -1);
   }
 }
 
@@ -138,7 +141,8 @@ function stepReset(w: World, s: SimState): void {
     s.modeT = 0.5;
     s.events.push({ type: 'respawn' });
   }
-  if (s.modeT > 0.75) { s.mode = 'ground'; s.modeT = 0; s.held = false; }
+  // Set down already rolling, so the run carries on.
+  if (s.modeT > 0.75) { s.mode = 'ground'; s.modeT = 0; s.held = false; copy(s.v, s.f); s.v.x *= 5; s.v.y *= 5; s.v.z *= 5; }
 }
 
 export function summary(s: SimState): RunSummary {

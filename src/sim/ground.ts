@@ -62,6 +62,11 @@ export function stepGround(w: World, s: SimState, inp: InputFrame): void {
   if (!pressing) {
     let yaw = -s.edge * (RIDE.turnFloor + RIDE.turnSlow * Math.exp(-speed / RIDE.turnFade));
     yaw *= (1 - 0.3 * s.tuck) * (s.onLip ? 0.22 : 1) * (s.inPipe ? 1.25 : 1);
+    if (!s.inPipe && !brake && speed > 0.4) {
+      // A held turn runs out across the hill. It never swings round to face back up, which would only stall the rider.
+      set(want, c.bend(d), 0, -1); flatten(want, s.n); norm(want);
+      const a = signedAngle(dir, want, s.n); if (a * yaw < 0) yaw *= clamp((RIDE.acrossHill - Math.abs(a)) / 0.35, 0, 1);
+    }
     if (s.braking && speed > 0.5) {
       const way = Math.abs(steer) > 0.2 ? -Math.sign(steer) : slip >= 0 ? 1 : -1;
       const swing = way * 1.36 - slip;

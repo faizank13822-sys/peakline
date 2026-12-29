@@ -2,7 +2,7 @@
 
 export const TITLE = 'PEAKLINE';
 /** Bump when physics or judging change, so old replays are flagged instead of drifting. */
-export const SIM_VERSION = 3;
+export const SIM_VERSION = 4;
 
 export const TICK_RATE = 120;
 export const DT = 1 / TICK_RATE;
@@ -37,6 +37,8 @@ export const RIDE = {
   pop: 2.0,
   railPop: 2.7,
   lineAssist: 0.55,
+  /** How far a held turn can swing away from straight downhill. */
+  acrossHill: 76 * D,
   hikeSpeed: 4,
   crashTime: 1.2,
   getUpTime: 0.7,

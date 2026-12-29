@@ -3,6 +3,7 @@ import { KICKERS, type KickerSize } from '../src/config';
 import { handsOff, tucker } from '../src/sim/bots';
 import { createState, step } from '../src/sim/sim';
 import { BTN, type InputFrame } from '../src/sim/types';
+import { PARKS } from '../src/parks/index';
 import { idle, kickerHill, launch, placeAt, until, world } from './helpers';
 
 describe('kicker speed windows', () => {
@@ -190,4 +191,21 @@ test('bots finish Last Light and land every jump', () => {
     expect(s.finished).toBe(true); expect(crashes).toBe(0);
     expect(['k1', 'k2', 'k3'].every((id) => s.judge.hits[id] === 1)).toBe(true);
   }
+});
+
+describe('kind to new players', () => {
+  const lastLight = PARKS.find((p) => p.id === 'last-light')!;
+  test('holding a turn runs across the hill, never back up it', () => {
+    for (const steer of [-127, 127]) for (const kmh of [12, 30, 60]) {
+      const w = world(lastLight), s = placeAt(w, 470, kmh / 3.6); let worst = 0;
+      for (let i = 0; i < 120 * 3 && s.mode === 'ground'; i++) { step(w, s, { steer, btn: 0 }); if (Math.hypot(s.v.x, s.v.z) > 1) worst = Math.max(worst, Math.abs(Math.atan2(s.v.x, -s.v.z))); }
+      expect(worst).toBeLessThan(1.5);
+    }
+  });
+  test('leaving the park puts you down level with where you left, already rolling', () => {
+    const w = world(lastLight), s = placeAt(w, 470, 14); let left = 0;
+    for (let i = 0; i < 120 * 30; i++) { step(w, s, { steer: -127, btn: 0 }); if (s.events.some((e) => e.type === 'bounds')) left = -s.p.z; if (s.events.some((e) => e.type === 'respawn')) break; }
+    expect(left).toBeGreaterThan(0); expect(left + s.p.z).toBeLessThan(25);
+    until(w, s, idle, (_e, q) => q.mode === 'ground', 2); for (let i = 0; i < 120; i++) step(w, s, idle()); expect(Math.hypot(s.v.x, s.v.z)).toBeGreaterThan(4);
+  });
 });

@@ -5,7 +5,7 @@ Choices made where the spec left room, and why.
 ## Setup
 
 - The GitHub repo was created by hand on github.com, because the workspace the game was built in is not allowed to create repos. Pages is set to deploy from GitHub Actions.
-- `SIM_VERSION` is 3. It went up each time ground handling changed after a build was already live, so replays from those early builds are flagged as older physics.
+- `SIM_VERSION` is 4. It went up each time ground handling changed after a build was already live, so replays from those early builds are flagged as older physics.
 
 ## Controls and feel
 
@@ -15,6 +15,8 @@ Choices made where the spec left room, and why.
 - Braking is ignored and carving is softened on a kicker ramp, so holding S for a backflip does not kill the speed needed to clear the gap.
 - Leaving the lip with no key held still allows a plain spin or flip. The first key pressed in the air starts it at 80 percent strength. Off-axis tricks need the keys held at the lip.
 - With no keys pressed, the rider drifts gently toward the middle of the run. Next to a stop, the ski tips drift back downhill, so nobody gets stranded across the slope.
+- A held turn runs out across the hill (76 degrees) and stops there. Without that limit, new players swung round to face uphill and stalled.
+- Going out of bounds puts the rider down level with where they left, on the edge of the groomed run and already rolling.
 - On a rail, a tap of A or D is balance and a hold is a quarter turn.
 - A rider who leaves a rail sideways squares up on the way out.
 - Lessons begin with a rolling start, so each one reaches its kicker at the right speed.
