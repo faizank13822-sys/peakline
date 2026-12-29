@@ -74,3 +74,38 @@ test('real keys ride the game in real time', async ({ page }) => {
   await page.keyboard.down('Space'); await expect.poll(async () => (await state(page)).mode).not.toBe('gate'); await page.keyboard.up('Space');
   await expect.poll(async () => (await state(page)).speed).toBeGreaterThan(9);
 });
+
+test('a gamepad steers, pops, brakes and opens the pause menu', async ({ page }) => {
+  await page.evaluate(() => {
+    const pad = { connected: true, mapping: 'standard', axes: [0, 0, 0, 0], buttons: Array.from({ length: 17 }, () => ({ pressed: false, touched: false, value: 0 })) };
+    Object.assign(window, { pad }); navigator.getGamepads = () => [pad] as unknown as (Gamepad | null)[];
+  });
+  const press = (i: number, on: boolean) => page.evaluate(([b, v]) => { const p = (window as unknown as { pad: { buttons: { pressed: boolean; value: number }[] } }).pad; p.buttons[b as number].pressed = !!v; p.buttons[b as number].value = v ? 1 : 0; }, [i, on] as const);
+  const stick = (x: number) => page.evaluate((v) => { (window as unknown as { pad: { axes: number[] } }).pad.axes[0] = v; }, x);
+  await page.evaluate(() => window.__peakline.load('last-light')); await page.evaluate(() => { window.__peakline.game.stepMode = false; });
+  await press(0, true); await expect.poll(async () => (await state(page)).mode).not.toBe('gate'); await press(0, false);
+  await expect(page.locator('.hud-hint kbd').first()).toHaveText('A');
+  const x = () => page.evaluate(() => (window.__peakline.game as unknown as { state: { p: { x: number } } }).state.p.x);
+  await expect.poll(async () => (await state(page)).d).toBeGreaterThan(14); const x0 = await x(); await stick(1); await expect.poll(async () => (await x()) - x0).toBeGreaterThan(1); await stick(0);
+  await press(6, true); await expect.poll(async () => (await state(page)).speed, { timeout: 40000 }).toBeLessThan(1); await press(6, false);
+  await press(9, true); await expect.poll(async () => (await state(page)).screen).toBe('pause');
+});
+
+test.describe('on a phone', () => {
+  test.use({ viewport: { width: 844, height: 390 }, hasTouch: true, isMobile: true });
+  test('touch controls appear, steer and pop', async ({ page }) => {
+    await page.locator('.sign[data-park="longshadow"]').tap(); await expect(page.locator('.card h2')).toHaveText('Longshadow');
+    expect((await state(page)).screen).toBe('home');
+    await page.evaluate(() => window.__peakline.load('last-light')); await page.evaluate(() => { window.__peakline.game.stepMode = false; });
+    await page.touchscreen.tap(420, 200); await expect(page.locator('.touch')).toHaveClass(/on/);
+    // Real finger events, held for as long as the test wants.
+    const cdp = await page.context().newCDPSession(page);
+    const finger = async (sel: string, dx = 0) => { const r = (await page.locator(sel).first().boundingBox())!; const x = r.x + r.width / 2, y = r.y + r.height / 2; await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x, y }] }); if (dx) await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: x + dx, y }] }); };
+    const lift = () => cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+    await finger('.t-btn.pop'); await expect.poll(async () => (await state(page)).mode).not.toBe('gate'); await lift();
+    await expect.poll(async () => (await state(page)).d).toBeGreaterThan(14);
+    const x = () => page.evaluate(() => (window.__peakline.game as unknown as { state: { p: { x: number } } }).state.p.x), x0 = await x();
+    await finger('.t-stick', 60); await expect.poll(async () => (await x()) - x0).toBeGreaterThan(1); await lift();
+    await finger('.t-btn.mini:has-text("Pause")'); await lift(); await expect.poll(async () => (await state(page)).screen).toBe('pause');
+  });
+});

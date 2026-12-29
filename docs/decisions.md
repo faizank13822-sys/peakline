@@ -46,4 +46,4 @@ Choices made where the spec left room, and why.
 ## Replays
 
 - Replay controls slide away after three seconds without input, and come back at the first touch.
-- Clips record picture and sound straight from the game canvas, without the controls.
+- Clips record the picture and sound of the game, without the controls on screen. Tracks added to `public/music` are not part of a clip.

@@ -37,6 +37,12 @@ export class Audio {
   apply(): void { if (!this.ctx) return; const v = this.volumes; this.master.gain.value = v.master; this.fx.gain.value = v.effects; this.amb.gain.value = v.ambience; this.mus.gain.value = v.music; if (this.el) this.el.volume = v.master * v.music; }
   suspend(on: boolean): void { if (!this.ctx) return; if (on) void this.ctx.suspend(); else if (!document.hidden) void this.ctx.resume(); if (this.el) { if (on) this.el.pause(); else void this.el.play().catch(() => {}); } }
 
+  /** A copy of everything you hear, for recording clips. */
+  record(): { track: MediaStreamTrack; stop: () => void } | null {
+    if (!this.ctx) return null; const out = this.ctx.createMediaStreamDestination(), track = out.stream.getAudioTracks()[0]; if (!track) return null;
+    this.master.connect(out); return { track, stop: () => { this.master.disconnect(out); track.stop(); } };
+  }
+
   /** Optional tracks listed in public/music/tracks.json. The game ships with none. */
   private async loadMusic(): Promise<void> {
     try { const r = await fetch('./music/tracks.json'); if (!r.ok) return; const j = await r.json() as { tracks?: Track[] }; this.tracks = (j.tracks ?? []).filter((t) => t.file); if (this.tracks.length) this.play(Math.floor(Math.random() * this.tracks.length)); } catch { /* no music is fine */ }

@@ -312,8 +312,9 @@ export class Game {
   /** Record what is on screen with the browser's own recorder. */
   private clip(): boolean {
     if (this.media) { this.media.stop(); return false; }
-    const types = ['video/mp4;codecs=avc1.640028', 'video/mp4', 'video/webm;codecs=vp9', 'video/webm'], type = typeof MediaRecorder === 'undefined' ? undefined : types.find((t) => MediaRecorder.isTypeSupported(t)); if (!type || !this.stage.canvas.captureStream) { this.toast('This browser cannot record clips'); return false; }
-    const m = this.media = new MediaRecorder(this.stage.canvas.captureStream(60), { mimeType: type, videoBitsPerSecond: 14e6 }), parts: Blob[] = []; m.ondataavailable = (e) => { if (e.data.size) parts.push(e.data); }; m.onstop = () => { this.media = null; this.download(new Blob(parts, { type }), `peakline-${this.park?.def.id ?? 'clip'}.${type.includes('mp4') ? 'mp4' : 'webm'}`); }; m.start(500); return true;
+    const types = ['video/mp4;codecs=avc1.640028,mp4a.40.2', 'video/mp4', 'video/webm;codecs=vp9,opus', 'video/webm'], type = typeof MediaRecorder === 'undefined' ? undefined : types.find((t) => MediaRecorder.isTypeSupported(t)); if (!type || !this.stage.canvas.captureStream) { this.toast('This browser cannot record clips'); return false; }
+    const film = this.stage.canvas.captureStream(60), sound = this.audio.record(); if (sound) film.addTrack(sound.track);
+    const m = this.media = new MediaRecorder(film, { mimeType: type, videoBitsPerSecond: 14e6 }), parts: Blob[] = []; m.ondataavailable = (e) => { if (e.data.size) parts.push(e.data); }; m.onstop = () => { this.media = null; sound?.stop(); for (const t of film.getTracks()) t.stop(); this.download(new Blob(parts, { type }), `peakline-${this.park?.def.id ?? 'clip'}.${type.includes('mp4') ? 'mp4' : 'webm'}`); }; m.start(500); return true;
   }
   private freeCamInput(c: HTMLCanvasElement): void {
     let drag = false; const on = () => this.phase === 'replay' && this.rp.view === 'free'; c.addEventListener('pointerdown', (e) => { if (on()) { drag = true; c.setPointerCapture(e.pointerId); } }); c.addEventListener('pointerup', () => { drag = false; }); c.addEventListener('pointermove', (e) => { if (drag) { this.free.yaw -= e.movementX * 0.004; this.free.pitch = Math.max(-1.5, Math.min(1.5, this.free.pitch - e.movementY * 0.004)); } });
