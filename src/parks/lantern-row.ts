@@ -36,7 +36,7 @@ export const lanternRow: ParkDef = {
     treeSpacing: 7, treeHeight: [6, 16], rocks: () => 0,
     dark: true, ridge: { height: 1.2, near: 700, seed: 20, snow: 0.8 }, crystals: 0.5, snowfall: 0.22, village: true, snowGuns: [],
   },
-  medals: [18000, 55000, 120000],
+  medals: [16000, 45000, 100000],
   goals: [
     { id: 'gap', text: 'Jump a gap from one roof to the next', test: (r) => r.tricks.some((t) => t.id.startsWith('roof') && t.air > 0.6 && t.outcome !== 'crash') },
     { id: 'bal3', text: 'Slide three different balconies', test: (r) => new Set(r.tricks.filter((t) => t.id.startsWith('bal') && t.seconds > 0.5).map((t) => t.id)).size >= 3 },

@@ -77,6 +77,10 @@ export function stepGround(w: World, s: SimState, inp: InputFrame): void {
         flatten(want, s.n); norm(want);
         const a = signedAngle(dir, want, s.n);
         if (Math.abs(a) < 1.2) yaw += clamp(a, -0.35, 0.35) * RIDE.lineAssist * 2.6;
+      } else if (Math.abs(steer) < 0.1 && speed < 1.2 && wall < 0.3 && s.modeT > 0.8) {
+        // Nearly stopped across the hill with no keys down: let the tips drift round until the slope takes over.
+        set(want, c.bend(d), 0, -1); flatten(want, s.n); norm(want);
+        const a = signedAngle(s.f, want, s.n); yaw += clamp(Math.abs(a) > Math.PI / 2 ? a - Math.sign(a) * Math.PI : a, -0.7, 0.7);
       }
       rotate(s.f, s.n, yaw * DT);
     }

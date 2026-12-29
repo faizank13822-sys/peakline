@@ -20,7 +20,7 @@ export const emberPipe: ParkDef = {
     dark: true, ridge: { height: 1.1, near: 800, seed: 8, snow: 0.8 }, crystals: 0.8, snowfall: 0, lift: 52,
     lamps: [{ every: 24, side: 13.4, from: 40, to: 345, warm: '#ffb060', both: true }], snowGuns: [],
   },
-  medals: [12000, 38000, 85000],
+  medals: [15000, 40000, 85000],
   goals: [
     { id: 'four', text: 'Score four airs in one run', test: (r) => r.tricks.filter((t) => t.feature === 'pipe').length >= 4 },
     { id: 'p540', text: 'Land a clean 540 in the pipe', test: (r) => r.tricks.some((t) => t.feature === 'pipe' && t.spin >= 540 && t.outcome === 'clean') },

@@ -18,7 +18,7 @@ export const longshadow: ParkDef = {
     treeSpacing: 8, treeHeight: [4, 11], rocks: (u) => (Math.abs(u) > 24 ? 0.05 : 0),
     dark: false, ridge: { height: 1.5, near: 620, seed: 14, snow: 0.6 }, crystals: 0.7, snowfall: 0, lift: -34, startTower: true, snowGuns: [],
   },
-  medals: [22000, 60000, 125000],
+  medals: [20000, 48000, 90000],
   goals: [
     { id: 'three', text: 'Land all three kickers in one run', test: (r) => ['b1', 'b2', 'b3'].every((id) => r.tricks.some((t) => t.id === id)) },
     { id: 'dub', text: 'Land a double inversion', test: (r) => r.tricks.some((t) => t.inversions >= 2) },
